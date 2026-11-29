@@ -13,7 +13,8 @@
 - Read the actual development fund records, grouped by asset manager and stable fund ID. **Managed Prudential Fund must be Prudential; Money Market Fund must be Money Market.** Check every matching record across managers independently.
 - Report the saved name, manager, ID and type for each match, including missing/ambiguous matches and any incorrect classification. Do not infer classifications from names or silently correct records.
 - This is a mandatory implementation gate. No application implementation proceeds until the saved classifications are verified and any mismatch is reported and resolved through an explicitly authorised separate action.
-- Current check: no authenticated development API/database connection is available, and the configured staging fund-list request returned HTTP 404. The classifications are therefore **unverified**, not confirmed correct or incorrect. A saved fund-list screenshot/export can supply the missing evidence; no records have been changed.
+- Screenshot evidence supplied on 29 November 2026 shows two funds under **Vunani Fund Managers**: **Money Market Fund → Money Market (correct)**; **Managed Prudential Fund → Money Market (incorrect; required type: Prudential)**. Stable fund IDs are not visible, and other asset managers are not shown. This verifies the displayed classifications, not a direct database read.
+- Implementation remains blocked by the incorrect Managed Prudential classification. Do not automatically edit it or allow it onto the Money Market fixed-price/interest path. Obtain an explicitly authorised correction through the existing fund edit action and verify the saved result before proceeding. No records have been changed.
 
 ### 1. Fixed-price Money Market safeguards
 - Define a shared, server-side Money Market price rule: **BWP 1.00**, stored as an exact decimal and displayed using the existing six-decimal unit-price format.

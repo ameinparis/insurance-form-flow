@@ -2,7 +2,8 @@
 
 ## Phase 4A — Money Market Interest on Deposit
 - [x] Inspect fund types, fixed-price gaps, policy funding, purchases, monthly state and statement readers.
-- [ ] Verify saved classifications for Managed Prudential Fund (Prudential) and Money Market Fund (Money Market); report mismatches without changing records. Blocker: no authenticated development data access; staging fund-list request returned 404. Await saved fund-list screenshot/export or available read-only access before implementation.
+- [x] Inspect supplied screenshot and report classifications under Vunani Fund Managers: Money Market Fund → Money Market (correct); Managed Prudential Fund → Money Market (incorrect, must be Prudential). No records changed; fund IDs and other managers are not visible.
+- [ ] Verify an explicitly authorised correction of Managed Prudential Fund to Prudential before Phase 4A implementation. Blocker: incorrect displayed classification; no automatic record changes permitted.
 - [ ] Approve the Phase 4A plan before implementation.
 - [ ] After approval: implement isolated, immutable Money Market interest preview/confirmation, fixed-price safeguards, policy/fund access and duplicate protection; update stored-record statement/holdings readers.
 - [ ] Verify persistence, audit history, concurrent duplicate handling and the authorised Active-policy flow on staging. Blocker: implementation approval and a real development account/database verification path.
