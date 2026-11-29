@@ -6,6 +6,7 @@
 const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
+const { assertMoneyMarketPrice } = require("./moneyMarket.cjs");
 const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 /* ROUND_HALF_UP */ });
 const { previewInitialUnits, readApprovedActivationInput } = require("./investmentPreview.cjs");
 
@@ -19,7 +20,7 @@ async function computeInitialPurchase({ policy, fundId, date, PolicyFunding, Ass
   let selected = [];
   try { selected = JSON.parse(policy.form?.selectedFunds || "[]"); } catch { selected = []; }
   const ids = (Array.isArray(selected) ? selected : []).map((f) => String(f?.id || "")).filter(isValidId);
-  const funds = ids.length ? await AssetManagerFund.find({ _id: { $in: ids } }).select("_id assetManagerId").lean() : [];
+  const funds = ids.length ? await AssetManagerFund.find({ _id: { $in: ids } }).select("_id assetManagerId type").lean() : [];
   const identities = funds.map((f) => ({ id: String(f._id), assetManagerId: String(f.assetManagerId) }));
   let input;
   try { input = readApprovedActivationInput(policy, identities); }
@@ -28,6 +29,8 @@ async function computeInitialPurchase({ policy, fundId, date, PolicyFunding, Ass
   if (!fund) return fail(404, "FUND_NOT_IN_POLICY", "This fund is not part of the approved policy allocation");
   const valuation = await Valuation.findOne({ fundId: fund.fundId, valuationDate: date }).lean();
   if (!valuation) return fail(404, "PRICE_NOT_FOUND", `No unit price recorded for this fund on ${date}. Record it in Investment Managers first.`);
+  try { assertMoneyMarketPrice(funds.find(f => String(f._id) === fund.fundId), valuation.unitPrice); }
+  catch (e) { return fail(422, "FIXED_PRICE_REVIEW", e.message); }
   const preview = previewInitialUnits(fund.approvedAmount, valuation.unitPrice.toString());
   const closingBalance = new Decimal(preview.unitsPreview).times(preview.appliedPrice).toFixed(2);
   return { result: {

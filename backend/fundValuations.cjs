@@ -1,4 +1,5 @@
 const PRICE = /^(?:0|[1-9]\d*)(?:\.\d{1,6})?$/;
+const { assertMoneyMarketPrice } = require("./moneyMarket.cjs");
 function validatePrice(value) {
   if (typeof value !== "string" || value.length > 35 || !PRICE.test(value) || value.replace(".", "").length > 34 || BigInt(value.replace(".", "")) === 0n)
     throw new Error("Unit price must be a positive decimal with up to 6 decimal places");
@@ -82,6 +83,7 @@ function registerFundValuations({ app, mongoose, authenticateToken, requireRootO
       const actor = await authorize(req, res); if (!actor) return;
       const records = await fundFor(req, res); if (!records) return;
       const values = input(req.body || {});
+      assertMoneyMarketPrice(records.fund, values.unitPrice);
       await ensureIndex();
       const recordedAt = new Date();
       const saved = await Valuation.create({ fundId: records.fund._id, assetManagerId: records.manager._id,
@@ -95,8 +97,9 @@ function registerFundValuations({ app, mongoose, authenticateToken, requireRootO
   app.patch(`${base}/valuations/:valuationId`, authenticateToken, async (req, res) => {
     try {
       const actor = await authorize(req, res); if (!actor) return;
-      if (!await fundFor(req, res)) return;
+      const records = await fundFor(req, res); if (!records) return;
       const values = input(req.body || {}, true);
+      assertMoneyMarketPrice(records.fund, values.unitPrice);
       const query = { _id: req.params.valuationId, fundId: req.params.fundId, assetManagerId: req.params.managerId };
       const previous = await Valuation.findOne(query).lean();
       if (!previous) return res.status(404).json({ message: "Valuation not found" });
@@ -122,6 +125,8 @@ function registerFundValuations({ app, mongoose, authenticateToken, requireRootO
     if (Adjustment && await Adjustment.exists({ fundId: { $in: fundIds.map(String) } })) return true;
     const Batch = mongoose.models.PolicyMonthlyBatch;
     if (Batch && await Batch.exists({ fundId: { $in: fundIds.map(String) } })) return true;
+    const Interest = mongoose.models.PolicyInterestDeposit;
+    if (Interest && await Interest.exists({ fundId: { $in: fundIds.map(String) } })) return true;
     const ids = new Set(fundIds.map(String));
     const policies = await getPolicy().find({}).select("form fundAllocations").lean();
     return policies.some((policy) => {

@@ -1,12 +1,13 @@
 /** Investment statement rows, built only from stored transaction records. No balances are recomputed here. */
 export type StatementEntryType =
   | "INITIAL_PURCHASE" | "MARKET_PRICE_ADJUSTMENT" | "FUNERAL_COVER_PREMIUM" | "ADMINISTRATION_FEE"
-  | "INVESTMENT_RETURN" | "SALARY_PAYMENT" | "MONTHLY_INTEREST" | "OTHER"
+  | "INVESTMENT_RETURN" | "SALARY_PAYMENT" | "MONTHLY_INTEREST" | "INTEREST_ON_DEPOSIT" | "OTHER"
 
 export const STATEMENT_DESCRIPTIONS: Record<StatementEntryType, string> = {
   INITIAL_PURCHASE: "Net Investment Amount", MARKET_PRICE_ADJUSTMENT: "Market Price Adjustment",
   FUNERAL_COVER_PREMIUM: "Funeral Cover Premium", ADMINISTRATION_FEE: "Administration Fee",
   INVESTMENT_RETURN: "Investment Return", SALARY_PAYMENT: "Salary Payment", MONTHLY_INTEREST: "Monthly Interest", OTHER: "Other",
+  INTEREST_ON_DEPOSIT: "Interest on Deposit",
 }
 
 /** All numeric fields are exact decimal strings as stored; signed where they represent movements. */
@@ -16,6 +17,7 @@ export interface StatementEntry {
 }
 
 export interface StoredPurchase { fundId: string; purchaseDate: string; investmentAmount: string; unitPrice: string; units: string; closingBalance: string }
+export interface StoredInterestDeposit { fundId: string; transactionDate: string; interestAmount: string; unitPrice: string; addedUnits: string; closingBalance: string; sequence: number; authorisedBy?: { id: string; name?: string }; confirmedAt?: string }
 
 export interface StoredMarketAdjustment { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; adjustment: string; newClosingBalance: string; sequence?: number }
 
@@ -25,9 +27,12 @@ export interface StoredMonthlyBatch { fundId: string; valuationDate: string; new
 const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE" }
 
 /** Rows from stored records only. Market Price Adjustment rows leave Number of Units blank (Excel convention). */
-export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = []): StatementEntry[] {
+export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = [], deposits: StoredInterestDeposit[] = []): StatementEntry[] {
   if (!fundId) return []
   const rows: StatementEntry[] = [
+    ...deposits.filter(d => d.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map(d => ({ type: "INTEREST_ON_DEPOSIT" as const,
+      date: d.transactionDate, description: STATEMENT_DESCRIPTIONS.INTEREST_ON_DEPOSIT, units: d.addedUnits,
+      unitPrice: d.unitPrice, marketValue: d.interestAmount, closingBalance: d.closingBalance })),
     ...purchases.filter((p) => p.fundId === fundId).map((p) => ({ type: "INITIAL_PURCHASE" as const, date: p.purchaseDate, description: STATEMENT_DESCRIPTIONS.INITIAL_PURCHASE,
       units: p.units, unitPrice: p.unitPrice, marketValue: p.investmentAmount, closingBalance: p.closingBalance })),
     ...adjustments.filter((a) => a.fundId === fundId).map((a) => ({ type: "MARKET_PRICE_ADJUSTMENT" as const, date: a.valuationDate,
@@ -84,7 +89,13 @@ export function batchRowUnitPrice(b: { newUnitPrice: string; previousUnitPrice?:
 }
 
 /** Current units held: last monthly batch's stored unitsHeldAfter (legacy batches deduct nothing), else purchase units. */
-export function currentUnitsHeld(purchaseUnits: string, batches: StoredMonthlyBatch[], fundId: string): string {
+export function currentUnitsHeld(purchaseUnits: string, batches: StoredMonthlyBatch[], fundId: string, deposits: StoredInterestDeposit[] = []): string {
+  if (deposits.some(d => d.fundId === fundId)) {
+    let held = purchaseUnits
+    for (const batch of batches.filter(b => b.fundId === fundId && b.funeralUnits)) held = subtractDecimal(held, subtractDecimal("0", batch.funeralUnits || "0"))
+    for (const deposit of deposits.filter(d => d.fundId === fundId)) held = subtractDecimal(held, subtractDecimal("0", deposit.addedUnits))
+    return held
+  }
   const b = batches.filter((x) => x.fundId === fundId && x.unitsHeldAfter).sort((a, c) => (a.sequence ?? 0) - (c.sequence ?? 0))
   return b.length ? (b[b.length - 1].unitsHeldAfter as string) : purchaseUnits
 }

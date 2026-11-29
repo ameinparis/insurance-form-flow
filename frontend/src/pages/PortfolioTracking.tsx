@@ -13,6 +13,8 @@ import { PurchasePreviewSection } from "@/components/client/PurchasePreviewSecti
 import { InvestmentStatementSection } from "@/components/client/InvestmentStatementSection"
 import { MonthlyProcessingSection } from "@/components/client/MonthlyProcessingSection"
 import { useMonthlyProcessing } from "@/hooks/useMonthlyProcessing"
+import { useInterestDeposits } from "@/hooks/useInterestDeposits"
+import { InterestDepositSection } from "@/components/client/InterestDepositSection"
 import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, latestClosingBalance, currentUnitsHeld } from "@/lib/investmentStatement"
 
 const card = "rounded-[1.75rem] bg-card border border-border shadow-sm p-6"
@@ -33,6 +35,7 @@ const PortfolioTracking = () => {
   const purchases = useUnitPurchases(policyId)
   const adjustments = useMarketAdjustments(policyId)
   const monthly = useMonthlyProcessing(policyId)
+  const interest = useInterestDeposits(policyId, fundId)
   const { permissions } = useAuth()
   const back = () => navigate(`/clients/${id}/policies/${policyId}`)
 
@@ -52,7 +55,8 @@ const PortfolioTracking = () => {
   </div>
 
   const bought = purchases.data.find((p) => p.fundId === fundId)
-  const rows = buildStatement(purchases.data, fundId, adjustments.data, monthly.data)
+  const deposits = interest.data?.records || []
+  const rows = buildStatement(purchases.data, fundId, adjustments.data, monthly.data, deposits)
   const latest = latestClosingBalance(rows)
   const canManage = !!permissions?.canManageFunding
   const eligible = funding.data?.status === "confirmed" && ["APPROVED", "ACTIVE"].includes(String(policy.status).toUpperCase())
@@ -76,14 +80,17 @@ const PortfolioTracking = () => {
           <Item label="Purchase Status" value={bought ? "Purchased" : "Not yet purchased"} />
           <Item label="Initial Purchase Date" value={bought ? formatDate(bought.purchaseDate) : null} />
           <Item label="Initial Unit Price" value={bought ? formatPrice(bought.unitPrice) : null} />
-          <Item label="Initial Units Purchased" value={bought ? formatUnits(currentUnitsHeld(bought.units, monthly.data || [], fundId || "")) : null} />
-          <Item label="Current Units Held" value={bought ? formatUnits(currentUnitsHeld(bought.units, monthly.data || [], fundId || "")) : null} />
-          <Item label="Latest Closing Balance" value={latest ? formatMoney(latest) : null} />
+          <Item label="Initial Units Purchased" value={bought ? formatUnits(bought.units) : null} />
+          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, monthly.data || [], fundId, deposits)) : null} />
+          <Item label="Latest Closing Balance" value={interest.error ? "Unavailable — retry loading" : latest ? formatMoney(latest) : null} />
         </div>
       </div>
       {!bought && canManage && eligible && <div className={card}><PurchasePreviewSection policyId={policyId} fundId={fundId} onConfirm={purchases.confirm} /></div>}
-      {bought && canManage && eligible && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
-      <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={monthly.data} /></div>
+      {interest.data?.canAddInterest && <InterestDepositSection key={`${policyId}/${fundId}`} preview={interest.preview} confirm={interest.confirm} />}
+      {bought && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
+      {interest.error && <p role="alert" className="text-sm text-destructive">{interest.error}</p>}
+      {interest.data?.fundType === "Money Market" && !interest.data.canAddInterest && interest.data.reason && <p className="text-sm text-muted-foreground">{interest.data.reason}</p>}
+      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={monthly.data} deposits={deposits} /></div>}
     </div>
   )
 }

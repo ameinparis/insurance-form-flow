@@ -76,3 +76,17 @@ test("funeral row shows stored units; fee and market rows blank; legacy batch bl
   assert.equal(buildStatement([], "f1", [], [{ fundId: "f1", valuationDate: "2026-06-30", newUnitPrice: "3.1", rows }])[1].units, null)
   assert.equal(m.exports.currentUnitsHeld("100", [{ fundId: "f1", sequence: 1, unitsHeldAfter: "95.5", rows: [] }, { fundId: "f1", sequence: 2, rows: [] }], "f1"), "95.5")
 })
+
+test("Interest row uses stored positive units, 1.00 price, movement and closing balance", () => {
+  const deposits = [{ fundId: "f1", transactionDate: "2026-04-01", sequence: 1, unitPrice: "1.00", addedUnits: "12.34", interestAmount: "12.34", closingBalance: "1012.34" }]
+  const rows = buildStatement([p({ unitPrice: "1.00", units: "1000" })], "f1", [], [], deposits)
+  assert.equal(rows[1].description, "Interest on Deposit")
+  assert.equal(rows[1].units, "12.34"); assert.equal(rows[1].unitPrice, "1.00")
+  assert.equal(rows[1].marketValue, "12.34"); assert.equal(latestClosingBalance(rows), "1012.34")
+  assert.equal(buildStatement([], "other", [], [], deposits).length, 0)
+})
+test("Interest and funeral movements affect holdings exactly once, not cumulative snapshots", () => {
+  const batches = [{ fundId: "f1", sequence: 1, funeralUnits: "-2.5", unitsHeldAfter: "97.5", rows: [] }]
+  const deposits = [{ fundId: "f1", addedUnits: "12.34", unitsHeldAfter: "109.84" }, { fundId: "f1", addedUnits: "5.01", unitsHeldAfter: "114.85" }]
+  assert.equal(m.exports.currentUnitsHeld("100.123456789", batches, "f1", deposits), "114.973456789")
+})

@@ -28,7 +28,7 @@ function makePolicy(id, status, net, funds) {
     portfolioAllocations: JSON.stringify(Object.fromEntries(funds.map((f) => [f.id, f.pct]))), reviewSnapshot: snap, portfolioReviewSnapshot: snap } };
 }
 
-function setup({ funded = true } = {}) {
+function setup({ funded = true, fundType, price = "2.5" } = {}) {
   const policies = {
     P1: makePolicy("P1", "APPROVED", "1000.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "25", amt: "250.00" }, { id: "fB", name: "Fund B", mgr: "M2", pct: "75", amt: "750.00" }]),
     P2: makePolicy("P2", "APPROVED", "5000.00", [{ id: "fB", name: "Fund B", mgr: "M2", pct: "100", amt: "5000.00" }]),
@@ -37,7 +37,7 @@ function setup({ funded = true } = {}) {
   };
   const funding = funded ? { P1: { status: "confirmed" }, P2: { status: "confirmed" }, PA: { status: "confirmed" } } : {};
   const valuations = [
-    { _id: "v1", fundId: "fA", valuationDate: "2026-01-05", unitPrice: "2.5", revision: 1 },
+    { _id: "v1", fundId: "fA", valuationDate: "2026-01-05", unitPrice: price, revision: 1 },
     { _id: "v2", fundId: "fB", valuationDate: "2026-01-05", unitPrice: "3.0798", revision: 2 },
     { _id: "v3", fundId: "fB", valuationDate: "2026-01-06", unitPrice: "4", revision: 1 },
   ];
@@ -45,7 +45,7 @@ function setup({ funded = true } = {}) {
   const h = createPurchasePreviewHandler({ User, Organisation, requireRootOrgAccess,
     getPolicy: () => ({ findOne: (f) => q(f.status.$in.includes(policies[f.id]?.status) ? policies[f.id] : null) }),
     PolicyFunding: { findOne: ({ policyId }) => q(funding[policyId] || null) },
-    AssetManagerFund: { find: () => q([{ _id: "fA", assetManagerId: "m1" }, { _id: "fB", assetManagerId: "m2" }]) },
+    AssetManagerFund: { find: () => q([{ _id: "fA", assetManagerId: "m1", type: fundType }, { _id: "fB", assetManagerId: "m2" }]) },
     Valuation: { findOne: (f) => q(valuations.find((v) => v.fundId === f.fundId && v.valuationDate === f.valuationDate) || null) },
   });
   const call = async (userId, policyId, fundId, date) => {
@@ -92,4 +92,13 @@ test("fund not in policy → 404; bad date → 400", async () => {
   const s = setup();
   assert.equal((await s.call("rootAdmin", "P2", "fA", "2026-01-05")).body.code, "FUND_NOT_IN_POLICY");
   assert.equal((await s.call("rootAdmin", "P1", "fB", "05.01.2026")).code, 400);
+});
+test("Money Market purchase uses recorded 1.00 exact-date price and never rewrites a different price", async () => {
+  const bad = setup({ fundType: "Money Market" });
+  const r = await bad.call("rootAdmin", "P1", "fA", "2026-01-05");
+  assert.equal(r.code, 422); assert.equal(r.body.code, "FIXED_PRICE_REVIEW"); assert.ok(bad.unchanged());
+  const good = setup({ fundType: "Money Market", price: "1.00" });
+  const p = await good.call("rootAdmin", "P1", "fA", "2026-01-05");
+  assert.equal(p.body.estimatedUnits, "250"); assert.equal(p.body.unitPrice, "1.000000"); assert.ok(good.unchanged());
+  assert.equal((await good.call("rootAdmin", "P1", "fA", "2026-01-06")).code, 404);
 });

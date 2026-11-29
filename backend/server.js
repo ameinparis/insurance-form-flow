@@ -397,6 +397,7 @@ const auditLogSchema = new mongoose.Schema({
       "PASSWORD_RESET",
       "ORGANISATION_CREATED",
       "FUNDS_CONFIRMED",
+      "INTEREST_ON_DEPOSIT_RECORDED",
     ],
     required: true
   },
@@ -1311,9 +1312,15 @@ require("./marketAdjustment.cjs").registerMarketAdjustments({
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, Valuation: FundValuation, logAudit,
 });
 // Phase 3C: atomic monthly batches (writes only PolicyMonthlyBatch + audit log).
-require("./monthlyProcessing.cjs").registerMonthlyProcessing({
+const { PolicyMonthlyBatch } = require("./monthlyProcessing.cjs").registerMonthlyProcessing({
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund, FeeConfig, Valuation: FundValuation, logAudit,
+});
+// Phase 4A: Money Market-only append-only interest + audit in one database transaction.
+const { PolicyInterestDeposit } = require("./interestDeposit.cjs").registerInterestDeposits({
+  app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
+  getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund,
+  PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment,
 });
 
 /** GET /api/funding/access — read-only: tells the UI whether the signed-in user may manage funding. */
@@ -1653,6 +1660,9 @@ app.put("/api/asset-managers/:managerId/funds/:fundId", authenticateToken, async
     });
     if (!fund) return res.status(404).json({ message: "Fund not found" });
 
+    if (type !== undefined && type !== fund.type && await PolicyInterestDeposit.exists({ fundId: String(fund._id) })) {
+      return res.status(409).json({ message: "This fund has interest history. Its classification cannot be changed here." });
+    }
     if (name !== undefined) {
       const trimmed = name.trim();
       if (!trimmed) return res.status(400).json({ message: "name cannot be empty" });

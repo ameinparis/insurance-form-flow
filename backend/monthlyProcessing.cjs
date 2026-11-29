@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
+const { isMoneyMarket } = require("./moneyMarket.cjs");
 const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 });
 
 const full = (v) => new Decimal(String(v)).toSignificantDigits(34).toFixed();
@@ -76,6 +77,10 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   const funding = await PolicyFunding.findOne({ policyId: policy.id }).lean();
   if (funding?.status !== "confirmed") return fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed first");
   const fid = String(fundId);
+  if (AssetManagerFund) {
+    const fund = await AssetManagerFund.findById(fid).select("type").lean();
+    if (isMoneyMarket(fund)) return fail(409, "MONEY_MARKET_INTEREST_ONLY", "Use Interest on Deposit for Money Market funds. Monthly interest and deductions are not enabled yet.");
+  }
   const purchase = await PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: fid, type: "INITIAL" }).lean();
   if (!purchase) return fail(409, "NO_PURCHASE", "Initial units must be purchased before monthly processing");
 

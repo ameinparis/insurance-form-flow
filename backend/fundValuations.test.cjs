@@ -54,7 +54,7 @@ function setup() {
     const [auth, handler] = routes[`${method} ${base}${suffix}`]; let passed = false; auth(req, res, () => { passed = true; }); if (passed) await handler(req, res);
     return res;
   }
-  return { call, items, guards, setRole: (value) => { role = value; }, setRoot: (value) => { root = value; }, setPolicies: (value) => { policies = value; }, index: () => schemaIndex, indexCalls: () => indexCalls };
+  return { call, items, guards, setType: value => { fund.type = value; }, setRole: (value) => { role = value; }, setRoot: (value) => { root = value; }, setPolicies: (value) => { policies = value; }, index: () => schemaIndex, indexCalls: () => indexCalls };
 }
 test("Actual handlers enforce authentication, server administrator role, root organisation and scoped fund IDs", async () => {
   const state = setup();
@@ -98,4 +98,14 @@ test("Deletion guards retain funds and managers with history or policy relations
   state.setPolicies([]); await state.call("post", { unitPrice: "1", valuationDate: "2026-11-19" });
   assert.equal((await guard(state.guards.protectFundDeletion, { fundId: "fund-a" })).code, 409);
   assert.equal((await guard(state.guards.protectFundDeletion, { fundId: "fund-b" })).next, true);
+});
+test("Money Market new valuation and correction reject non-1.00 without altering history", async () => {
+  const s = setup(); s.setType("Money Market");
+  assert.equal((await s.call("post", { unitPrice: "2", valuationDate: "2026-11-19" })).code, 400);
+  assert.equal(s.items.length, 0);
+  const saved = await s.call("post", { unitPrice: "1.00", valuationDate: "2026-11-19" });
+  assert.equal(saved.code, 201);
+  const snapshot = JSON.stringify(s.items);
+  assert.equal((await s.call("patch", { unitPrice: "3", revision: 1, reason: "Test correction" }, { valuationId: saved.data._id })).code, 400);
+  assert.equal(JSON.stringify(s.items), snapshot);
 });
