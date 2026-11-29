@@ -74,6 +74,7 @@ const PortfolioTracking = () => {
         <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8">
           <Item label="Client" value={client.fullName} />
           <Item label="Policy" value={String(policy.form?.policyNumber || policy.id)} />
+          <Item label="Policy Status" value={interest.data?.policyStatus || policy.status} />
           <Item label="Approved Allocation" value={fund.percent} />
           <Item label="Approved Investment Amount" value={fund.amount} />
           <Item label="Funding Status" value={funding.data?.status === "confirmed" ? "Funds Confirmed" : funding.data ? "Awaiting funds confirmation" : "Not yet available"} />

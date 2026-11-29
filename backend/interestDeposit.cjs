@@ -122,7 +122,7 @@ function createInterestDepositHandlers({ User, Organisation, requireRootOrgAcces
     const access = await requireInvestmentPolicyAccess(req, res); if (!access) return;
     try {
       const state = await resolveInterestState({ ...deps, policy: access.policy, fundId: req.params.fundId });
-      res.json({ fundType: state.fund.type, eligible: state.eligible, canAddInterest: state.eligible && access.permissions.canExecuteInvestmentTransactions,
+      res.json({ policyStatus: access.policy.status, fundType: state.fund.type, eligible: state.eligible, canAddInterest: state.eligible && access.permissions.canExecuteInvestmentTransactions,
         reason: state.reason || "", records: state.deposits.map(view) });
     } catch (e) {
       // Ineligible legacy holdings must not hide the immutable statement history.
@@ -130,7 +130,7 @@ function createInterestDepositHandlers({ User, Organisation, requireRootOrgAcces
         try {
           const fund = await deps.AssetManagerFund.findById(req.params.fundId).lean();
           const records = await deps.PolicyInterestDeposit.find({ policyId: access.policy.id, fundId: req.params.fundId }).lean();
-          return res.json({ fundType: fund?.type || "", eligible: false, canAddInterest: false, reason: e.message, records: records.map(view) });
+          return res.json({ policyStatus: access.policy.status, fundType: fund?.type || "", eligible: false, canAddInterest: false, reason: e.message, records: records.map(view) });
         } catch (readError) { return sendError(res, readError); }
       }
       sendError(res, e);

@@ -1,5 +1,11 @@
 # Policy approval preview parity
 
+## Phase 4A — Active status discrepancy
+- [x] Trace client badge, policy API, investment access and interest preview/confirmation checks; client ACTIVE and policy APPROVED are separate lifecycle values.
+- [x] Identify policy status explicitly on the policy record and portfolio tracking, including the server-checked status; retain the strict stored Policy.status ACTIVE requirement and all existing permissions/calculations.
+- [x] 145 regression tests passed; isolated browser verified an Active client cannot enable interest for an Approved policy, while a stored Active policy enables the existing control; preview compilation passed.
+- [ ] Read back POL-2026-422516 on staging. Blocker: the existing app's authenticated session is unavailable; no policy status may be changed or inferred from client status.
+
 ## Phase 4A — Money Market Interest on Deposit
 - [x] Inspect fund types, fixed-price gaps, policy funding, purchases, monthly state and statement readers.
 - [x] Inspect supplied screenshot and report classifications under Vunani Fund Managers: Money Market Fund → Money Market (correct); Managed Prudential Fund → Money Market (incorrect, must be Prudential). No records changed; fund IDs and other managers are not visible.

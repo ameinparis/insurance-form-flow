@@ -56,6 +56,33 @@ test("ACTIVE only; confirmed policy funding and initial purchase required",async
   s.policy.status="ACTIVE"; s.funding.status="awaiting"; await assert.rejects(s.compute(),/funding/);
   s.funding.status="confirmed"; s.PolicyUnitPurchase.findOne=()=>q(null); await assert.rejects(s.compute(),/purchased/);
 });
+test("Active client or saved form status cannot activate an APPROVED policy for interest",async()=>{
+  const s=setup(); s.policy.status="APPROVED";
+  s.policy.clientStatus="ACTIVE"; s.policy.form.status="ACTIVE"; s.policy.form.policyStatus="ACTIVE";
+  const before=JSON.stringify(s.policy);
+  const listed=await s.call("list");
+  assert.equal(listed.code,200); assert.equal(listed.body.policyStatus,"APPROVED");
+  assert.equal(listed.body.eligible,false); assert.equal(listed.body.canAddInterest,false);
+  const preview=await s.call("preview","root",{transactionDate:"2026-02-01",interestAmount:"12.34"});
+  assert.equal(preview.code,409); assert.equal(preview.body.code,"NOT_ELIGIBLE");
+  assert.equal(JSON.stringify(s.policy),before); assert.equal(s.deposits.length,0);
+});
+test("Stored ACTIVE policy remains eligible despite contradictory client or form status",async()=>{
+  const s=setup(); s.policy.clientStatus="INACTIVE"; s.policy.form.status="APPROVED";
+  const before=JSON.stringify(s.policy);
+  const listed=await s.call("list");
+  assert.equal(listed.body.policyStatus,"ACTIVE"); assert.equal(listed.body.eligible,true);
+  assert.equal(listed.body.canAddInterest,true);
+  const preview=await s.call("preview","super",{transactionDate:"2026-02-01",interestAmount:"12.34"});
+  assert.equal(preview.code,200); assert.equal(preview.body.addedUnits,"12.34");
+  assert.equal(JSON.stringify(s.policy),before); assert.equal(s.deposits.length,0);
+});
+test("Confirmation rechecks stored policy status after an Active preview",async()=>{
+  const s=setup(); const preview=await s.compute(); s.policy.status="APPROVED";
+  const confirmed=await s.call("confirm","root",{...preview,confirmed:true});
+  assert.equal(confirmed.code,409); assert.equal(confirmed.body.code,"NOT_ELIGIBLE");
+  assert.equal(s.deposits.length,0); assert.equal(s.audits.length,0);
+});
 test("Fund ownership and authoritative type checked, not names",async()=>{
   const s=setup(); s.fund.type="Prudential"; await assert.rejects(s.compute(),/Money Market/);
   s.fund.type="Money Market"; s.fund.assetManagerId="other";await assert.rejects(s.compute(),/ownership/);

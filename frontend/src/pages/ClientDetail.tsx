@@ -66,12 +66,12 @@ const ClientDetail = () => {
               <Badge
                 variant="outline"
                 className={`rounded-full px-3 py-0.5 text-[10px] font-bold uppercase tracking-wide whitespace-nowrap ${
-                  (client.status || "ACTIVE") === "ACTIVE"
+                  (selected ? selected.status : client.status) === "ACTIVE"
                     ? "border-emerald-300 text-emerald-600 dark:text-emerald-400"
                     : "border-slate-300 text-slate-500 dark:text-slate-400"
                 }`}
               >
-                {client.status || "ACTIVE"}
+                {selected ? `Policy: ${selected.status || "Unavailable"}` : `Client: ${client.status || "Unavailable"}`}
               </Badge>
             </div>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">

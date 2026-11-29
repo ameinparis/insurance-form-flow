@@ -6,7 +6,7 @@ export interface InterestPreview extends StoredInterestDeposit {
   policyId: string; fundName: string; unitsBefore: string; unitsHeldAfter: string
   previousClosingBalance: string; inputHash: string
 }
-interface InterestState { fundType: string; canAddInterest: boolean; reason: string; records: StoredInterestDeposit[] }
+interface InterestState { policyStatus?: string; fundType: string; canAddInterest: boolean; reason: string; records: StoredInterestDeposit[] }
 const headers = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || ""}` })
 
 export function useInterestDeposits(policyId: string, fundId: string) {
