@@ -9,6 +9,12 @@
 - The audit helper catches errors, and the audit action enum needs an interest entry. Interest confirmation must not silently succeed without its audit entry.
 
 ## Proposed implementation
+### 0. Verify saved fund classifications before proceeding
+- Read the actual development fund records, grouped by asset manager and stable fund ID. **Managed Prudential Fund must be Prudential; Money Market Fund must be Money Market.** Check every matching record across managers independently.
+- Report the saved name, manager, ID and type for each match, including missing/ambiguous matches and any incorrect classification. Do not infer classifications from names or silently correct records.
+- This is a mandatory implementation gate. No application implementation proceeds until the saved classifications are verified and any mismatch is reported and resolved through an explicitly authorised separate action.
+- Current check: no authenticated development API/database connection is available, and the configured staging fund-list request returned HTTP 404. The classifications are therefore **unverified**, not confirmed correct or incorrect. A saved fund-list screenshot/export can supply the missing evidence; no records have been changed.
+
 ### 1. Fixed-price Money Market safeguards
 - Define a shared, server-side Money Market price rule: **BWP 1.00**, stored as an exact decimal and displayed using the existing six-decimal unit-price format.
 - Validate new Money Market valuation recordings/corrections against that rule. Keep the existing exact-date recorded-valuation requirement for initial purchases, but refuse a Money Market purchase preview/confirmation if that recorded price is not 1.00. Do not manufacture valuations.
