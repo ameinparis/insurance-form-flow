@@ -1,5 +1,10 @@
 # Policy approval preview parity
 
+## Policy-level funding confirmation relocation
+- [x] Inspect current policy funding storage, approval screen, fund tracking and permission boundaries.
+- [ ] Await approval of the smallest UI relocation plan; no application changes yet.
+- [ ] After approval: move confirmation to policy review, retain read-only client/fund status, and verify separate fund purchases and historical funding readback on staging.
+
 ## Fund Details and Unit Price History
 
 - [x] Implement fund-scoped valuation storage with six-decimal precision, unique valuation dates and append-only correction revisions.
