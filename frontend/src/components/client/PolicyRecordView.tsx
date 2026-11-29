@@ -222,7 +222,7 @@ export const PolicyRecordView = ({ policy }: { policy: ClientPolicy }) => {
         </div> : <p className="text-sm text-muted-foreground">No saved investment portfolio details available.</p>}
       </div>
 
-      <InvestmentFundingCard form={form} funding={funding} className={`lg:col-span-2 ${card}`} />
+      <InvestmentFundingCard form={form} funding={funding} allowConfirmation={false} className={`lg:col-span-2 ${card}`} />
 
       <div className={`lg:col-span-2 ${card} ${clickable}`} {...opener(() => setPanel({ kind: "documents" }))}>
         <div className="flex items-center justify-between gap-4 mb-5">

@@ -2,8 +2,9 @@
 
 ## Policy-level funding confirmation relocation
 - [x] Inspect current policy funding storage, approval screen, fund tracking and permission boundaries.
-- [ ] Await approval of the smallest UI relocation plan; no application changes yet.
-- [ ] After approval: move confirmation to policy review, retain read-only client/fund status, and verify separate fund purchases and historical funding readback on staging.
+- [x] Plan approved; moved confirmation to the issued policy review screen and made Client Policy Record funding read-only.
+- [x] Preserve policy-wide status and separate fund purchases; 67 backend and 31 frontend regression tests pass, plus isolated sample browser checks for approval → confirmation → refresh, Active policies, both funds and mobile display.
+- [ ] Verify real staging policy funding confirmation, historical record readback and MongoDB audit/unique-index preservation. Blocker: the app's own authenticated development session/database access is unavailable; browser checks used isolated API fixtures, not live records.
 
 ## Fund Details and Unit Price History
 

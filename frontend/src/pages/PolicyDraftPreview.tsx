@@ -41,6 +41,8 @@ import { formatDate } from "@/lib/quoteUtils"
 
 import { PolicyReviewContent } from "@/components/policy/PolicyReviewContent"
 import { readApprovalReview, readSavedPortfolio } from "@/components/policy/policyReview"
+import { InvestmentFundingCard } from "@/components/client/InvestmentFundingCard"
+import { usePolicyFunding } from "@/hooks/usePolicyFunding"
 
 type Field = { key: string; label: string }
 
@@ -109,6 +111,8 @@ const PolicyDraftPreview = () => {
   }, [addNotification, onNotification])
 
   const draft = useMemo(() => drafts.find((d) => d.id === id), [drafts, id])
+  const issuedPolicy = !!draft?.clientId && ["APPROVED", "ACTIVE"].includes(String(draft?.status).toUpperCase())
+  const funding = usePolicyFunding(issuedPolicy ? draft?.id : undefined)
 
   useEffect(() => {
     if (!id) return
@@ -339,6 +343,13 @@ const PolicyDraftPreview = () => {
       </div>
 
       <div className="px-6 py-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {issuedPolicy && <InvestmentFundingCard
+          key={draft.id}
+          form={form}
+          funding={funding}
+          allowConfirmation
+          className="lg:col-span-2 rounded-2xl border border-border bg-card p-5 md:p-6"
+        />}
         {submittedReview ? <div className="space-y-5 lg:col-span-2" data-policy-review>
           {submittedReview.sections.map((section) => <section key={section.title} className="rounded-2xl border border-border bg-muted/30 p-5 md:p-6">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-3">

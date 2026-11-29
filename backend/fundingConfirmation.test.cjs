@@ -101,3 +101,45 @@ test("No reversal endpoint exists in Stage 3", () => {
   assert.doesNotMatch(src, /app\.(patch|delete|put)\(/);
   assert.doesNotMatch(src, /\/reverse/);
 });
+
+test("Active client policies allow separate funding confirmation", async () => {
+  const s = setup();
+  s.policies["POL-approved"].status = "ACTIVE";
+  assert.equal((await s.call("getFunding", "rootAdmin")).body.canConfirm, true);
+  assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 201);
+  assert.equal(s.policies["POL-approved"].status, "ACTIVE");
+});
+
+for (const status of ["DRAFT", "PENDING_APPROVAL", "RETURNED"]) test(`${status} cannot confirm or read client policy funding`, async () => {
+  const s = setup();
+  s.policies["POL-approved"].status = status;
+  assert.equal((await s.call("getFunding", "rootAdmin")).code, 404);
+  assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 404);
+  assert.equal(s.records.size, 0);
+  assert.equal(s.audits.length, 0);
+});
+
+test("All allocated funds share one policy funding record without allocation writes", async () => {
+  const s = setup();
+  s.policies["POL-approved"].form.selectedFunds = JSON.stringify([{ id: "fund-one" }, { id: "fund-two" }]);
+  const before = JSON.stringify(s.policies);
+  assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 201);
+  const statuses = await Promise.all(["fund-one", "fund-two"].map(() => s.call("getFunding", "advisor")));
+  assert.deepEqual(statuses.map(r => [r.body.policyId, r.body.status]), [["POL-approved", "confirmed"], ["POL-approved", "confirmed"]]);
+  assert.equal(s.records.size, 1);
+  assert.equal(JSON.stringify(s.policies), before);
+});
+
+test("A historical confirmation and its history survive reopening and attempted reconfirmation", async () => {
+  const s = setup();
+  const original = { policyId: "POL-approved", status: "confirmed", confirmedBy: "original-admin", confirmedByName: "Original Admin", confirmedAt: new Date("2025-04-05T12:00:00Z"), revision: 1, history: [{ action: "CONFIRMED", actorId: "original-admin", at: new Date("2025-04-05T12:00:00Z") }] };
+  s.records.set("POL-approved", original);
+  const saved = JSON.stringify(original);
+  const read = await s.call("getFunding", "rootAdmin");
+  assert.equal(read.body.confirmedBy, "original-admin");
+  assert.equal(read.body.confirmedAt.toISOString(), "2025-04-05T12:00:00.000Z");
+  assert.equal(read.body.canConfirm, false);
+  assert.equal((await s.call("confirmFunding", "super")).code, 409);
+  assert.equal(JSON.stringify(s.records.get("POL-approved")), saved);
+  assert.equal(s.audits.length, 0);
+});
