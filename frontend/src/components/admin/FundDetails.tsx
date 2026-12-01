@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react"
-import { ArrowLeft, Plus, Pencil, Loader2 } from "lucide-react"
+import { ArrowLeft, Plus, Pencil, Loader2, Upload } from "lucide-react"
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -10,6 +10,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { useAuth } from "@/lib/authlibrary"
 import { useFundValuations, type FundValuation, type ValuationInput } from "@/hooks/useFundValuations"
 import { formatUnitPrice } from "./unitPrice"
+import { MoneyMarketBulkUploadDialog } from "./MoneyMarketBulkUploadDialog"
 
 const price = formatUnitPrice
 const timestamp = (value: string) => new Date(value).toLocaleString("en-BW")
@@ -53,6 +54,7 @@ export function FundDetails({ managerId, fundId, onBack }: { managerId: string; 
   const { data, loading, error, refresh, save } = useFundValuations(managerId, fundId)
   const { permissions } = useAuth()
   const [dialog, setDialog] = useState<{ valuation?: FundValuation } | null>(null)
+  const [bulkOpen, setBulkOpen] = useState(false)
   if (loading && !data) return <div className="py-12 flex items-center justify-center gap-2 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />Loading fund…</div>
   if (!data) return <div className="space-y-4 py-6"><Button variant="ghost" onClick={onBack}><ArrowLeft />Funds</Button><p role="alert" className="text-destructive">{error}</p><Button variant="outline" onClick={() => void refresh()}>Retry</Button></div>
   const valuations = [...data.valuations].sort((a, b) => b.valuationDate.localeCompare(a.valuationDate))
@@ -63,8 +65,12 @@ export function FundDetails({ managerId, fundId, onBack }: { managerId: string; 
     <Button variant="ghost" size="sm" onClick={onBack} className="-ml-3 text-muted-foreground"><ArrowLeft />Funds</Button>
     <header className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-6">
       <div className="min-w-0"><h3 className="text-2xl font-semibold break-words">{data.fund.name}</h3><p className="text-muted-foreground mt-1">{data.assetManager.name}</p></div>
-      {permissions.canManageInvestments && <Button onClick={() => setDialog({})}><Plus />Record Unit Price</Button>}
+      <div className="flex flex-wrap gap-2">
+        {data.fund.type === "Money Market" && permissions.canManageFunding && <Button variant="outline" onClick={() => setBulkOpen(true)}><Upload />Upload Monthly Interest</Button>}
+        {permissions.canManageInvestments && <Button onClick={() => setDialog({})}><Plus />Record Unit Price</Button>}
+      </div>
     </header>
+    {bulkOpen && <MoneyMarketBulkUploadDialog open onClose={() => setBulkOpen(false)} fundId={fundId} fundName={data.fund.name} managerName={data.assetManager.name} />}
     {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
     <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {[['Fund Code', data.fund.code || '—'], ['Fund Type', data.fund.type], ['Risk Level', data.fund.risk], ['Status', data.fund.status]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium break-words">{value}</dd></div>)}

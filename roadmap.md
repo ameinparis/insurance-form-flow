@@ -95,3 +95,4 @@ Scope: frontend only; no persistent storage, APIs, investment calculations or ch
 - [x] Fund-level monthly administration fee % with audit trail
 - [x] Statement expands batches; Fund Summary shows final balance
 - [ ] Staging check: set fund fee %, preview and confirm first batch on the Active test policy (waiting for your review)
+- [x] Bulk Money Market monthly interest upload (Fund Details → Upload Monthly Interest): template, chunked validation/preview/processing with progress, per-client atomic saves, results report, summary audit from committed records. Staging click-through with a real file still to verify.

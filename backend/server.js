@@ -399,6 +399,7 @@ const auditLogSchema = new mongoose.Schema({
       "FUNDS_CONFIRMED",
       "INTEREST_ON_DEPOSIT_RECORDED",
       "MONEY_MARKET_MONTHLY_RECORDED",
+      "MONEY_MARKET_BULK_UPLOAD_PROCESSED",
     ],
     required: true
   },
@@ -1324,12 +1325,16 @@ const { PolicyInterestDeposit } = require("./interestDeposit.cjs").registerInter
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund,
   PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
 });
-require("./moneyMarketMonthly.cjs").registerMoneyMarketMonthly({
+const mmMonthlyDeps = {
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund, FeeConfig,
   PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
   PolicyInterestDeposit: mongoose.models.PolicyInterestDeposit,
-});
+};
+const { persist: persistMoneyMarketBatch } = require("./moneyMarketMonthly.cjs").registerMoneyMarketMonthly(mmMonthlyDeps);
+// Bulk Money Market monthly interest upload: same calculation and per-client atomic save as individual processing.
+require("./moneyMarketBulk.cjs").registerMoneyMarketBulk({ ...mmMonthlyDeps, persist: persistMoneyMarketBatch,
+  isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
 
 /** GET /api/funding/access — read-only: tells the UI whether the signed-in user may manage funding. */
 app.get("/api/funding/access", authenticateToken, async (req, res) => {

@@ -179,6 +179,7 @@ function registerMoneyMarketMonthly({ app, mongoose, authenticateToken, AuditLog
   const base = "/api/policies/:policyId/funds/:fundId/money-market-monthly";
   app.post(`${base}/preview`, authenticateToken, h.preview);
   app.post(base, authenticateToken, h.confirm);
+  return { persist };
 }
 
 module.exports = { validateMonthlyInterest, moneyMarketMonthlyCalculation, getMoneyMarketBatchModel, computeMoneyMarketBatch, createMoneyMarketMonthlyHandlers, registerMoneyMarketMonthly };
