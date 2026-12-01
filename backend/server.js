@@ -1613,7 +1613,7 @@ app.post("/api/asset-managers/:managerId/funds", authenticateToken, async (req, 
 
     const fund = await AssetManagerFund.create({
       name: name.trim(),
-      type: type || "Money Market",
+      type: type || "Other",
       code: (code || "").trim(),
       risk: risk || "Low",
       description: (description || "").trim(),
@@ -3203,6 +3203,7 @@ const policySchema = new mongoose.Schema(
     approvedByName: { type: String, default: null },
     submittedAt: { type: Date, default: null },
     approvedAt: { type: Date, default: null },
+    activatedAt: { type: Date, default: null },
     productType: { type: String },
     quoteId: { type: String, index: true },
     premium: { type: Number },

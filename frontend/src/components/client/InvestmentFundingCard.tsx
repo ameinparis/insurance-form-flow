@@ -17,7 +17,7 @@ interface Props {
   allowConfirmation?: boolean
 }
 
-/** Confirms receipt only. Never activates the investment or purchases units. */
+/** Confirms receipt and activates the policy. Does not purchase units. */
 export const InvestmentFundingCard = ({ form, funding, className = "", allowConfirmation = false }: Props) => {
   const { gross, net, grossFlag } = readFundingAmounts(form)
   const [checked, setChecked] = useState(false)
@@ -27,7 +27,7 @@ export const InvestmentFundingCard = ({ form, funding, className = "", allowConf
 
   const submit = async () => {
     setBusy(true)
-    try { await funding.confirm(); toast.success("Funds confirmed") }
+    try { await funding.confirm(); toast.success("Funds confirmed. Policy activated.") }
     catch (e) { toast.error(e instanceof Error ? e.message : "Failed to confirm funds") }
     finally { setBusy(false); setChecked(false) }
   }
@@ -77,7 +77,7 @@ export const InvestmentFundingCard = ({ form, funding, className = "", allowConf
         {!loading && !error && !confirmed && !(allowConfirmation && data?.canConfirm) && (
           <p className="text-sm text-muted-foreground">Funds receipt has not yet been confirmed by an authorised administrator.</p>
         )}
-        <p className="mt-4 text-xs text-muted-foreground">Confirming funds does not activate the investment or purchase units.</p>
+        <p className="mt-4 text-xs text-muted-foreground">Confirming funds activates the policy. Initial unit purchases remain separate for each fund.</p>
       </div>
     </div>
   )

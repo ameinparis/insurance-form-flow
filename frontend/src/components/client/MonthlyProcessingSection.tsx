@@ -22,7 +22,7 @@ const Rows = ({ d }: { d: MonthlyBatch }) => (
       <TableRow key={r.type}>
         <TableCell className="whitespace-nowrap">{formatDate(d.valuationDate)}</TableCell>
         <TableCell className="whitespace-nowrap">{r.description}</TableCell>
-        <TableCell className="text-right">-</TableCell>
+        <TableCell className="text-right">{r.type === "ADMIN_FEE" && d.adminFeeUnits ? formatUnits(d.adminFeeUnits) : "-"}</TableCell>
         <TableCell className="text-right whitespace-nowrap">{formatPrice(batchRowUnitPrice(d, r.type))}</TableCell>
         <TableCell className="text-right whitespace-nowrap">{formatMoney(r.movement)}</TableCell>
         <TableCell className="text-right whitespace-nowrap font-semibold">{formatMoney(r.closingBalance)}</TableCell>
@@ -63,7 +63,7 @@ export const MonthlyProcessingSection = ({ fundId, preview, confirm }: {
     ["Previous Unit Price", formatPrice(data.previousUnitPrice)],
     ["New Unit Price", formatPrice(data.newUnitPrice)],
     ["Units Held", formatUnits(data.unitsHeld)],
-    ...(data.funeralUnits ? [["Funeral Premium Units", formatUnits(data.funeralUnits)], ["Units Held After", formatUnits(data.unitsHeldAfter || data.unitsHeld)]] : []),
+    ...(data.funeralUnits ? [["Funeral Premium Units", formatUnits(data.funeralUnits)], ["Administration Fee Units", formatUnits(data.adminFeeUnits || "0")], ["Units Held After", formatUnits(data.unitsHeldAfter || data.unitsHeld)]] : []),
     ["Previous Closing Balance", formatMoney(data.previousClosingBalance)],
     ["Approved Allocation", pct(data.allocationPercent)],
     ["Policy Funeral Premium", formatMoney(data.funeralPremium)],
@@ -91,7 +91,7 @@ export const MonthlyProcessingSection = ({ fundId, preview, confirm }: {
       {data && <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent className="max-w-3xl">
           <DialogHeader><DialogTitle>Confirm Monthly Processing</DialogTitle>
-            <DialogDescription>These three entries are saved together and permanently. Units held do not change.</DialogDescription></DialogHeader>
+            <DialogDescription>These three entries are saved together and permanently. Units held are updated by funeral and administration fee units.</DialogDescription></DialogHeader>
           <div className="overflow-x-auto"><Rows d={data} /></div>
           <label className="flex items-start gap-2 text-sm">
             <Checkbox checked={ticked} onCheckedChange={(v) => setTicked(v === true)} aria-label="Confirm monthly processing" />

@@ -28,9 +28,10 @@ function monthlyCalculation({ unitsHeld, previousUnitPrice, newUnitPrice, previo
   const af = r2(cb1.times(adminFeePercent).div(100));
   const cb3 = cb2.minus(af);
   const funeralUnits = new Decimal(0).minus(fp).div(newUnitPrice).toSignificantDigits(34);
-  const unitsHeldAfter = new Decimal(unitsHeld).plus(funeralUnits).toSignificantDigits(34);
+  const adminFeeUnits = new Decimal(0).minus(af).div(newUnitPrice).toSignificantDigits(34);
+  const unitsHeldAfter = new Decimal(unitsHeld).plus(funeralUnits).plus(adminFeeUnits).toSignificantDigits(34);
   return {
-    funeralUnits: funeralUnits.toFixed(), unitsHeldAfter: unitsHeldAfter.toFixed(),
+    funeralUnits: funeralUnits.toFixed(), adminFeeUnits: adminFeeUnits.toFixed(), unitsHeldAfter: unitsHeldAfter.toFixed(),
     marketAdjustment: ma.toFixed(2), closingBalance1: cb1.toFixed(2),
     funeralPremium: fp.negated().toFixed(2), closingBalance2: cb2.toFixed(2),
     administrationFee: af.negated().toFixed(2), closingBalance3: cb3.toFixed(2),
@@ -48,7 +49,7 @@ function getMonthlyBatchModel(mongoose) {
     previousDate: { type: String, required: true }, previousTransaction: { type: String, required: true },
     unitsHeld: { type: D, required: true }, previousUnitPrice: { type: D, required: true }, newUnitPrice: { type: D, required: true },
     previousClosingBalance: { type: D, required: true },
-    funeralUnits: { type: D }, unitsHeldAfter: { type: D },
+    funeralUnits: { type: D }, adminFeeUnits: { type: D }, unitsHeldAfter: { type: D },
     funeralPremium: { type: D, required: true }, allocationPercent: { type: D, required: true }, adminFeePercent: { type: D, required: true },
     rows: { type: [row], required: true, validate: (v) => v.length === 3 },
     valuationId: { type: String, required: true }, valuationRevision: { type: Number, required: true },
@@ -65,7 +66,7 @@ function getMonthlyBatchModel(mongoose) {
 const view = (b) => ({
   policyId: b.policyId, fundId: b.fundId, sequence: b.sequence, valuationDate: b.valuationDate, previousDate: b.previousDate,
   unitsHeld: str(b.unitsHeld), previousUnitPrice: str(b.previousUnitPrice), newUnitPrice: str(b.newUnitPrice),
-  funeralUnits: b.funeralUnits == null ? null : str(b.funeralUnits), unitsHeldAfter: b.unitsHeldAfter == null ? null : str(b.unitsHeldAfter),
+  funeralUnits: b.funeralUnits == null ? null : str(b.funeralUnits), adminFeeUnits: b.adminFeeUnits == null ? null : str(b.adminFeeUnits), unitsHeldAfter: b.unitsHeldAfter == null ? null : str(b.unitsHeldAfter),
   previousClosingBalance: str(b.previousClosingBalance), funeralPremium: str(b.funeralPremium),
   allocationPercent: str(b.allocationPercent), adminFeePercent: str(b.adminFeePercent),
   rows: (b.rows || []).map((r) => ({ type: r.type, description: r.description, movement: str(r.movement), closingBalance: str(r.closingBalance) })),
@@ -73,7 +74,7 @@ const view = (b) => ({
 });
 
 async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, Valuation, AssetManagerFund, FeeConfig }) {
-  if (!["APPROVED", "ACTIVE"].includes(String(policy.status || "").toUpperCase())) return fail(409, "NOT_APPROVED", "Monthly processing is only available for approved or active policies");
+  if (String(policy.status || "").toUpperCase() !== "ACTIVE") return fail(409, "NOT_ACTIVE", "Monthly processing is only available for active policies");
   const funding = await PolicyFunding.findOne({ policyId: policy.id }).lean();
   if (funding?.status !== "confirmed") return fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed first");
   const fid = String(fundId);
@@ -118,17 +119,22 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   if (!DEC.test(feeRaw)) return fail(422, "ADMIN_FEE_MISSING", "Administration fee not configured for this fund");
 
   const inputs = {
-    unitsHeld: batches.reduce((u, b) => (b.funeralUnits == null ? u : u.plus(str(b.funeralUnits))), new Decimal(str(purchase.units))).toSignificantDigits(34).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
+    unitsHeld: batches.reduce((u, b) => {
+      if (b.funeralUnits == null) return u;
+      let next = u.plus(str(b.funeralUnits));
+      if (b.adminFeeUnits != null) next = next.plus(str(b.adminFeeUnits));
+      return next;
+    }, new Decimal(str(purchase.units)).toSignificantDigits(34)).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
     previousClosingBalance: r2(prior.balance).toFixed(2), funeralPremium: full(premiumRaw),
     allocationPercent: full(allocRaw), adminFeePercent: full(feeRaw),
   };
   const calc = monthlyCalculation(inputs);
-  const hashSource = { ...inputs, funeralUnits: calc.funeralUnits, unitsHeldAfter: calc.unitsHeldAfter, policyId: policy.id, fundId: fid, date, previousTransaction: prior.ref,
+  const hashSource = { ...inputs, funeralUnits: calc.funeralUnits, adminFeeUnits: calc.adminFeeUnits, unitsHeldAfter: calc.unitsHeldAfter, policyId: policy.id, fundId: fid, date, previousTransaction: prior.ref,
     valuationId: String(valuation._id), valuationRevision: valuation.revision };
   const inputHash = crypto.createHash("sha256").update(JSON.stringify(hashSource)).digest("hex");
   return { result: {
     policyId: policy.id, fundId: fid, valuationDate: date, previousDate: prior.date, previousTransaction: prior.ref,
-    sequence: nextSequence, ...inputs, funeralUnits: calc.funeralUnits, unitsHeldAfter: calc.unitsHeldAfter,
+    sequence: nextSequence, ...inputs, funeralUnits: calc.funeralUnits, adminFeeUnits: calc.adminFeeUnits, unitsHeldAfter: calc.unitsHeldAfter,
     rows: [
       { type: "MARKET_ADJUSTMENT", description: "Market Price Adjustment", movement: calc.marketAdjustment, closingBalance: calc.closingBalance1 },
       { type: "FUNERAL_PREMIUM", description: "Funeral Cover Premium", movement: calc.funeralPremium, closingBalance: calc.closingBalance2 },
@@ -174,12 +180,12 @@ function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyMarketAdjus
       if (r.error) return res.status(r.error.status).json({ code: r.error.code, message: r.error.message });
       const p = r.result;
       if (b.inputHash !== p.inputHash) return res.status(409).json({ code: "PREVIEW_STALE", message: "Prices, balances, fees or premiums changed since the preview. Preview again before confirming." });
-      const D = (v) => toDecimal(v);
+      const D = (v) => toDecimal(new Decimal(String(v)).toSignificantDigits(34).toString());
       const record = await PolicyMonthlyBatch.create({
         policyId: policy.id, fundId: p.fundId, sequence: p.sequence, valuationDate: date, previousDate: p.previousDate,
         previousTransaction: p.previousTransaction, unitsHeld: D(p.unitsHeld), previousUnitPrice: D(p.previousUnitPrice),
         newUnitPrice: D(p.newUnitPrice), previousClosingBalance: D(p.previousClosingBalance), funeralPremium: D(p.funeralPremium),
-        funeralUnits: D(p.funeralUnits), unitsHeldAfter: D(p.unitsHeldAfter),
+        funeralUnits: D(p.funeralUnits), adminFeeUnits: D(p.adminFeeUnits), unitsHeldAfter: D(p.unitsHeldAfter),
         allocationPercent: D(p.allocationPercent), adminFeePercent: D(p.adminFeePercent),
         rows: p.rows.map((row) => ({ ...row, movement: D(row.movement), closingBalance: D(row.closingBalance) })),
         valuationId: p.valuationId, valuationRevision: p.valuationRevision, purchaseId: p.purchaseId, inputHash: p.inputHash,

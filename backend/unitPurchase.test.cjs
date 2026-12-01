@@ -31,7 +31,7 @@ function makePolicy(id, status, net, funds) {
 function setup() {
   const policies = {
     P1: makePolicy("P1", "ACTIVE", "1000.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "25", amt: "250.00" }, { id: "fB", name: "Fund B", mgr: "M2", pct: "75", amt: "750.00" }]),
-    PN: makePolicy("PN", "APPROVED", "500.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "100", amt: "500.00" }]),
+    PN: makePolicy("PN", "ACTIVE", "500.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "100", amt: "500.00" }]),
   };
   const funding = { P1: { status: "confirmed" } };
   const valuations = [

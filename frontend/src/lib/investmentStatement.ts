@@ -21,7 +21,7 @@ export interface StoredInterestDeposit { fundId: string; transactionDate: string
 
 export interface StoredMarketAdjustment { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; adjustment: string; newClosingBalance: string; sequence?: number }
 
-export interface StoredMonthlyBatch { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; sequence?: number; funeralUnits?: string | null; unitsHeldAfter?: string | null
+export interface StoredMonthlyBatch { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; sequence?: number; funeralUnits?: string | null; adminFeeUnits?: string | null; unitsHeldAfter?: string | null
   rows: { type: string; description: string; movement: string; closingBalance: string }[] }
 
 const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE" }
@@ -40,7 +40,7 @@ export function buildStatement(purchases: StoredPurchase[], fundId: string | und
     // Each monthly batch expands into its stored rows, in stored order (expense units not yet calculated).
     ...batches.filter((b) => b.fundId === fundId).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).flatMap((b) => b.rows.map((r) => {
       const type = BATCH_TYPES[r.type] || "OTHER"
-      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance }
+      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance }
     })),
   ]
   return rows.map((e, i) => ({ e, i }))

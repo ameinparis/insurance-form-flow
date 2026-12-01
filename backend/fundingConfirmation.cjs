@@ -37,7 +37,7 @@ const view = (r) => r ? {
   confirmedByName: r.confirmedByName, confirmedAt: r.confirmedAt, revision: r.revision,
 } : { status: "awaiting" };
 
-function createFundingConfirmationHandlers({ PolicyFunding, User, Organisation, requireRootOrgAccess, getPolicy, logAudit }) {
+function createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Organisation, requireRootOrgAccess, getPolicy, logAudit }) {
   const { requireInvestmentPolicyAccess } = createInvestmentGuards({ User, Organisation, requireRootOrgAccess, getPolicy });
   const { requireFundingManager } = createFundingGuard({ User, Organisation });
 
@@ -62,22 +62,48 @@ function createFundingConfirmationHandlers({ PolicyFunding, User, Organisation, 
       return res.status(400).json({ message: "Tick the confirmation that the client's investment funds have been received" });
     }
     const now = new Date();
+    const session = await mongoose.startSession();
     try {
-      const record = await PolicyFunding.create({
-        policyId: access.policy.id, status: "confirmed",
-        confirmedBy: actor.id, confirmedByName: actor.name, confirmedAt: now, revision: 1,
-        history: [{ action: "CONFIRMED", status: "confirmed", actorId: actor.id, actorName: actor.name, at: now, reason: "" }],
-      });
-      await logAudit({
-        userId: actor.id, userName: actor.name, action: "FUNDS_CONFIRMED",
-        details: `Funds received confirmed for policy ${access.policy.id}`,
-        metadata: { policyId: access.policy.id, confirmedAt: now.toISOString() }, req,
+      let record;
+      await session.withTransaction(async () => {
+        record = await PolicyFunding.create({
+          policyId: access.policy.id, status: "confirmed",
+          confirmedBy: actor.id, confirmedByName: actor.name, confirmedAt: now, revision: 1,
+          history: [{ action: "CONFIRMED", status: "confirmed", actorId: actor.id, actorName: actor.name, at: now, reason: "" }],
+        }, { session });
+        const updated = await getPolicy().findOneAndUpdate(
+          { id: access.policy.id, status: "APPROVED" },
+          { $set: { status: "ACTIVE", activatedAt: now } },
+          { new: true, session }
+        );
+        if (!updated) throw Object.assign(new Error("Policy is not in APPROVED status"), { code: 409 });
+        const AuditLog = mongoose.models.AuditLog;
+        if (AuditLog) {
+          await AuditLog.create([{
+            userId: actor.id, userEmail: actor.email || "", userName: actor.name,
+            action: "FUNDS_CONFIRMED",
+            details: `Funds received confirmed for policy ${access.policy.id}`,
+            metadata: { policyId: access.policy.id, confirmedAt: now.toISOString() },
+            ipAddress: req?.headers?.["x-forwarded-for"] || req?.connection?.remoteAddress || "unknown",
+            userAgent: req?.headers?.["user-agent"] || "unknown",
+          }, {
+            userId: actor.id, userEmail: actor.email || "", userName: actor.name,
+            action: "POLICY_ACTIVATED",
+            details: `Policy ${access.policy.id} activated after funds received`,
+            metadata: { policyId: access.policy.id, activatedAt: now.toISOString(), fundingConfirmedAt: now.toISOString() },
+            ipAddress: req?.headers?.["x-forwarded-for"] || req?.connection?.remoteAddress || "unknown",
+            userAgent: req?.headers?.["user-agent"] || "unknown",
+          }], { session });
+        }
       });
       res.status(201).json(view(record.toObject ? record.toObject() : record));
     } catch (e) {
       if (e?.code === 11000) return res.status(409).json({ message: "Funds have already been confirmed for this policy" });
+      if (e?.code === 409) return res.status(409).json({ message: "Policy is not in APPROVED status" });
       console.error("Funding confirmation error:", e);
       res.status(500).json({ message: "Failed to confirm funds" });
+    } finally {
+      await session.endSession();
     }
   };
 

@@ -50,7 +50,7 @@ function marketAdjustment(unitsHeld, previousPrice, newPrice, previousClosing) {
 
 /** Shared read-only resolution for preview and confirmation. */
 async function computeMarketAdjustment({ policy, fundId, date, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, Valuation }) {
-  if (!["APPROVED", "ACTIVE"].includes(String(policy.status || "").toUpperCase())) return fail(409, "NOT_APPROVED", "Adjustments are only available for approved or active policies");
+  if (String(policy.status || "").toUpperCase() !== "ACTIVE") return fail(409, "NOT_ACTIVE", "Adjustments are only available for active policies");
   const funding = await PolicyFunding.findOne({ policyId: policy.id }).lean();
   if (funding?.status !== "confirmed") return fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed first");
   const fid = String(fundId);

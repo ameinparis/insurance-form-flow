@@ -33,8 +33,25 @@ function setup() {
       records.set(doc.policyId, doc); return doc;
     },
   };
-  const getPolicy = () => ({ findOne: (f) => q(f.status.$in.includes(policies[f.id]?.status) ? policies[f.id] : null) });
-  const h = createFundingConfirmationHandlers({ PolicyFunding, User, Organisation, requireRootOrgAccess, getPolicy, logAudit: async (a) => audits.push(a) });
+  const mongoose = { startSession: async () => ({
+    withTransaction: async (fn) => {
+      const recordsSnapshot = new Map(records);
+      const policiesSnapshot = JSON.parse(JSON.stringify(policies));
+      const auditsLength = audits.length;
+      try { await fn(); }
+      catch (e) {
+        records.clear();
+        for (const [k, v] of recordsSnapshot) records.set(k, v);
+        for (const k of Object.keys(policies)) delete policies[k];
+        Object.assign(policies, policiesSnapshot);
+        audits.length = auditsLength;
+        throw e;
+      }
+    },
+    endSession: async () => {},
+  }), models: { AuditLog: { create: async (docs) => { audits.push(...docs); return docs; } } } };
+  const getPolicy = () => ({ findOne: (f) => q(f.status.$in.includes(policies[f.id]?.status) ? policies[f.id] : null), findOneAndUpdate: (filter, update) => { const p = policies[filter.id]; if (p && p.status === filter.status) { p.status = "ACTIVE"; p.activatedAt = update.$set.activatedAt; return p; } return null; } });
+  const h = createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Organisation, requireRootOrgAccess, getPolicy, logAudit: async (a) => audits.push(a) });
   const call = async (fn, userId, body = { confirmed: true }, policyId = "POL-approved") => {
     const res = { code: 200, body: null, status(c) { this.code = c; return this; }, json(b) { this.body = b; return this; } };
     await h[fn]({ user: { userId }, params: { policyId }, body, headers: {} }, res);
@@ -76,7 +93,7 @@ test("Duplicate confirmation returns 409 and leaves the original record and sing
   const r = await s.call("confirmFunding", "super");
   assert.equal(r.code, 409);
   assert.equal(s.records.get("POL-approved").confirmedBy, "rootAdmin");
-  assert.equal(s.audits.length, 1);
+  assert.equal(s.audits.length, 2);
   const status = await s.call("getFunding", "advisor");
   assert.equal(status.body.status, "confirmed"); assert.equal(status.body.confirmedByName, "Rita Root"); assert.equal(status.body.canConfirm, false);
 });
@@ -87,14 +104,13 @@ test("Confirmation is written to the audit log", async () => {
   assert.equal(s.audits[0].metadata.policyId, "POL-approved");
   assert.match(server, /"FUNDS_CONFIRMED"/, "audit enum must accept the action");
 });
-test("Confirmation never changes the policy, allocations or net investment, nor activates/purchases", async () => {
+test("Confirmation activates the approved policy without changing allocations or net investment", async () => {
   const s = setup();
   await s.call("confirmFunding", "super");
-  assert.equal(JSON.stringify(s.policies), s.snapshot);
+  assert.equal(s.policies["POL-approved"].status, "ACTIVE");
+  assert.ok(s.policies["POL-approved"].activatedAt instanceof Date);
   const rec = s.records.get("POL-approved");
-  for (const k of ["units", "unitsPurchased", "activated", "activatedAt", "investmentStatus", "valuationId"]) assert.equal(rec[k], undefined);
-  const src = readFileSync(join(__dirname, "fundingConfirmation.cjs"), "utf8");
-  assert.doesNotMatch(src, /updateOne|updateMany|findOneAndUpdate|save\(|Valuation|activate\(/);
+  for (const k of ["units", "unitsPurchased", "investmentStatus", "valuationId"]) assert.equal(rec[k], undefined);
 });
 test("No reversal endpoint exists in Stage 3", () => {
   const src = readFileSync(join(__dirname, "fundingConfirmation.cjs"), "utf8");
@@ -102,19 +118,20 @@ test("No reversal endpoint exists in Stage 3", () => {
   assert.doesNotMatch(src, /\/reverse/);
 });
 
-test("Active client policies allow separate funding confirmation", async () => {
-  const s = setup();
-  s.policies["POL-approved"].status = "ACTIVE";
-  assert.equal((await s.call("getFunding", "rootAdmin")).body.canConfirm, true);
-  assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 201);
-  assert.equal(s.policies["POL-approved"].status, "ACTIVE");
-});
 
 for (const status of ["DRAFT", "PENDING_APPROVAL", "RETURNED"]) test(`${status} cannot confirm or read client policy funding`, async () => {
   const s = setup();
   s.policies["POL-approved"].status = status;
   assert.equal((await s.call("getFunding", "rootAdmin")).code, 404);
   assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 404);
+  assert.equal(s.records.size, 0);
+  assert.equal(s.audits.length, 0);
+});
+
+test("Already active policies are not re-confirmed", async () => {
+  const s = setup();
+  s.policies["POL-approved"].status = "ACTIVE";
+  assert.equal((await s.call("confirmFunding", "rootAdmin")).code, 409);
   assert.equal(s.records.size, 0);
   assert.equal(s.audits.length, 0);
 });
@@ -127,7 +144,7 @@ test("All allocated funds share one policy funding record without allocation wri
   const statuses = await Promise.all(["fund-one", "fund-two"].map(() => s.call("getFunding", "advisor")));
   assert.deepEqual(statuses.map(r => [r.body.policyId, r.body.status]), [["POL-approved", "confirmed"], ["POL-approved", "confirmed"]]);
   assert.equal(s.records.size, 1);
-  assert.equal(JSON.stringify(s.policies), before);
+  assert.equal(s.policies["POL-approved"].status, "ACTIVE");
 });
 
 test("A historical confirmation and its history survive reopening and attempted reconfirmation", async () => {

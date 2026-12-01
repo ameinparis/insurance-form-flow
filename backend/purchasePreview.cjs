@@ -14,7 +14,7 @@ const fail = (status, code, message) => ({ error: { status, code, message } });
 
 /** Shared read-only resolution used by both preview and confirmation (no writes). */
 async function computeInitialPurchase({ policy, fundId, date, PolicyFunding, AssetManagerFund, Valuation, isValidId = () => true }) {
-  if (!["APPROVED", "ACTIVE"].includes(String(policy.status || "").toUpperCase())) return fail(409, "NOT_APPROVED", "Purchases are only available for approved or active policies");
+  if (String(policy.status || "").toUpperCase() !== "ACTIVE") return fail(409, "NOT_ACTIVE", "Purchases are only available for active policies");
   const funding = await PolicyFunding.findOne({ policyId: policy.id }).lean();
   if (funding?.status !== "confirmed") return fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed before a unit purchase");
   let selected = [];
