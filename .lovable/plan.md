@@ -43,15 +43,21 @@ All eligibility/sequence checks reuse `computeMoneyMarketBatch`, so rules match 
 ## 7. Permissions and safeguards
 - Root Admin and Super Admin only (existing funding-manager guard); fund must be Money Market; policy access checks reused.
 - Per-row audit stays `MONEY_MARKET_MONTHLY_RECORDED` with an upload reference; add one `MONEY_MARKET_BULK_UPLOAD_PROCESSED` summary action to the AuditLog enum and verify it saves.
-- Upload limit (e.g. 2,000 rows) and file type check.
+- Upload limits enforced on the server (see safeguards); file type checked in the browser.
 - No changes to Prudential processing, individual Money Market processing, or historical records.
+
+## Approved safeguards
+- **Latest history first:** before any change, compare the sandbox history with backup-main (latest Money Market monthly commits present, no missing commits). If anything is missing, stop and report it instead of building.
+- **No timeouts:** the browser sends valid rows to confirm in chunks of 50; each chunk is its own short request, with a progress bar ("Processed 150 of 420"). Preview is also chunked. Each chunk returns per-row outcomes, so a dropped connection loses nothing already saved; re-sending a chunk is safe because saved rows are rejected as duplicates.
+- **Truthful summary audit:** the summary audit is written after the last chunk and is built only from outcomes read back from saved batch records for that upload reference, not from browser totals. If the summary audit fails, the committed transactions and their own per-row audits stay valid; the results screen and report say "summary audit not recorded" and an admin can retry writing just the summary.
+- **Server-side limits and permissions:** the server enforces Root Admin / Super Admin, Money Market fund type, maximum rows per upload (2,000) and per chunk (50), row field lengths and request size on every preview and confirm request, regardless of what the browser does.
 
 ## Technical details
 - New `backend/moneyMarketBulk.cjs`: `validateBulkRows(rows)` (pure: shape, duplicates, interest), `previewBulk(deps, fundId, date, rows)` and `confirmBulk(...)`, both calling the existing `computeMoneyMarketBatch` and the existing persist function (export it from `moneyMarketMonthly.cjs` rather than copying).
 - Routes: `POST /api/funds/:fundId/money-market-monthly/bulk/preview` and `/bulk/confirm`, registered next to the existing ones.
 - Policy lookup by policy number restricted to policies whose saved allocations include the fund ID.
 - Frontend: `MoneyMarketBulkUploadDialog.tsx` under `components/admin`, hook `useMoneyMarketBulk.ts`, template/results built with `xlsx`.
-- Tests (`moneyMarketBulk.test.cjs`): calculation parity with single processing, matching by number + name, each validation reason, duplicate rows, partial success, re-upload duplicate prevention, concurrent confirm (ledger head), stale hash, per-row rollback when the audit save fails, audit enum registration.
+- Tests (`moneyMarketBulk.test.cjs`): calculation parity with single processing, matching by number + name, each validation reason, duplicate rows, partial success, re-upload duplicate prevention, concurrent confirm (ledger head), chunk re-send idempotency, server-side limit and role rejection, summary audit reflecting committed rows and summary-audit failure not affecting saved rows, stale hash, per-row rollback when the audit save fails, audit enum registration.
 - Record the module rule in AGENTS.md.
 
 ## Out of scope
