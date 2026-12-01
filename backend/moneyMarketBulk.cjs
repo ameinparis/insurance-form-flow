@@ -70,8 +70,8 @@ function createMoneyMarketBulkHandlers({ User, Organisation, getPolicy, AssetMan
   };
   const policiesFor = async (rows, session) => {
     const ids = [...new Set(rows.filter((r) => r.status === "PENDING").map((r) => npol(r.policyNumber)))];
-    const list = ids.length ? await read(getPolicy().find({ id: { $in: ids } }), session) : [];
-    return new Map(list.map((p) => [npol(p.id), p]));
+    const list = ids.length ? await read(getPolicy().find({ "form.policyNumber": { $in: ids } }), session) : [];
+    return new Map(list.map((p) => [npol(p.form?.policyNumber), p]));
   };
 
   const validate = async (req, res) => {
