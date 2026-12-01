@@ -398,6 +398,7 @@ const auditLogSchema = new mongoose.Schema({
       "ORGANISATION_CREATED",
       "FUNDS_CONFIRMED",
       "INTEREST_ON_DEPOSIT_RECORDED",
+      "MONEY_MARKET_MONTHLY_RECORDED",
     ],
     required: true
   },

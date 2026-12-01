@@ -113,10 +113,10 @@ async function computeMoneyMarketBatch(deps, valuationDate, interestAmount) {
 function createMoneyMarketMonthlyHandlers({ User, Organisation, requireRootOrgAccess, getPolicy, persist, ...deps }) {
   const { requireInvestmentPolicyAccess } = createInvestmentGuards({ User, Organisation, requireRootOrgAccess, getPolicy });
   const { requireFundingManager } = createFundingGuard({ User, Organisation });
-  const sendError = (res, e) => res.status(e.code === 11000 ? 409 : e.status || 503).json({
+  const sendError = (res, e) => { console.error("Money Market monthly error:", e); return res.status(e.code === 11000 ? 409 : e.status || 503).json({
     code: e.code === 11000 ? "STATE_ADVANCED" : e.code || "MONTHLY_UNAVAILABLE",
     message: e.code === 11000 ? "Another transaction was recorded first. Preview again." : e.status ? e.message : "Monthly processing could not be recorded safely. Nothing was saved; retry after verification.",
-  });
+  }); };
   const preview = async (req, res) => {
     const actor = await requireFundingManager(req, res); if (!actor) return;
     const access = await requireInvestmentPolicyAccess(req, res); if (!access) return;
