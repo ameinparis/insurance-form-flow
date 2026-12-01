@@ -1,6 +1,7 @@
 # Prudential Investment Return bulk upload
 
 ## Pre-check
+- The Money Market policy-number matching fix must be present (rows matched on displayed `form.policyNumber`) before shared matching is extracted. Check this first.
 - The sandbox is on a platform edit branch whose head matches `origin/backup-main` (edbbc1e, which includes the bulk Money Market upload). Before writing any code, confirm we have the latest backup-main again.
 
 ## What the administrator sees
@@ -17,7 +18,7 @@
 - Closing balance = previous closing balance + return.
 - Units held = previous units held + new units.
 - No funeral premium, admin fee or market adjustment.
-- Negative returns are allowed only if the closing balance and units held stay ≥ 0. A zero return is rejected as a no-op.
+- Only positive returns are accepted. Zero and negative amounts are rejected.
 
 ## Validation (reusing the Money Market bulk matcher)
 - Match on the displayed `form.policyNumber`. Check the client name (normalised), that the fund is Prudential, that the policy has an approved allocation to this fund, that the stored Policy.status is ACTIVE, that funding is confirmed, and that the initial purchase exists.
@@ -25,11 +26,10 @@
 - Rows must not be dated before the latest transaction on that fund.
 - The server enforces the 2,000-row limit and 50-row chunks, plus role and policy access, on every request.
 
-## Same-date coexistence and ordering (default, see question)
-- Every Prudential writer (initial purchase position, monthly batch, investment return) claims its next sequence through the shared `PolicyFundLedgerHead` in the same transaction. The statement orders by date, then sequence.
-- A monthly batch and an investment return can share a valuation date; the one processed first comes first.
-- If the return comes first on date D, the monthly batch's market adjustment on D uses units held *before* that same-date return. Those units were bought at D's price, so they have no price movement. The batch's premium and fee then apply to the balance including the return.
-- Later monthly batches include all return units in units held and in the market adjustment.
+## Same-date coexistence and ordering
+- Every Prudential writer claims its next sequence through the shared `PolicyFundLedgerHead` in the same transaction. The statement orders by date, then sequence.
+- On a shared valuation date, monthly processing must come first and the Investment Return second, as in the client's Excel sheet. A return is accepted on date D even when D's monthly batch already exists. A monthly batch on D is rejected if a return already exists on D.
+- Newly acquired return units are included in units held for every later monthly batch, including its market adjustment.
 
 ## Safeguards
 - One transaction per client: the immutable `PolicyInvestmentReturn` record, the ledger head advance and the per-row audit are committed together.
@@ -41,6 +41,6 @@
 ## Technical details
 - New `backend/prudentialReturn.cjs`: a pure `computeInvestmentReturn` (Decimal.js), the model, `registerPrudentialReturn` (persist with session).
 - New `backend/prudentialReturnBulk.cjs`: reuses `validateBulkRows`/`checkChunk` and the policy matcher from moneyMarketBulk (shared helpers extracted, no behaviour change). Routes: `.../bulk/preview`, `.../bulk/process`.
-- `monthlyProcessing.cjs`: the prior-state candidates include returns, and units held include return units. The same-date rule is as above. The ledger head is advanced in the batch transaction, and `date <= prior.date` is relaxed to allow the same date only against return rows.
+- `monthlyProcessing.cjs`: the prior-state candidates include returns, and units held include return units. A monthly batch is blocked when a return exists on or after its date. The ledger head is advanced in the batch transaction.
 - Frontend: the upload dialog in Fund Details (cloned from the Money Market dialog), the template/report in `xlsx`, and an `investmentStatement.ts` row type `INVESTMENT_RETURN`.
-- Tests: the pure calculation (precision, rounding, negative/zero cases), bulk validation (policy number vs ID, name mismatch, non-Prudential fund, no allocation, inactive policy, duplicates, limits), the stale hash, concurrency on the ledger head, same-date ordering both ways, the next monthly batch including return units, the audit enum, summary accuracy, and Money Market/Prudential regression suites unchanged.
+- Tests: the pure calculation (precision, rounding, negative/zero cases), bulk validation (policy number vs ID, name mismatch, non-Prudential fund, no allocation, inactive policy, duplicates, limits), the stale hash, concurrency on the ledger head, same-date ordering (monthly then return accepted, return then monthly rejected), zero/negative rejected, the next monthly batch including return units, the audit enum, summary accuracy, and Money Market/Prudential regression suites unchanged.
