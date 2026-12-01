@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { API_BASE_URL } from "@/lib/api"
-import type { StoredInterestDeposit } from "@/lib/investmentStatement"
+import type { StoredInterestDeposit, StoredMonthlyBatch } from "@/lib/investmentStatement"
 
 export interface InterestPreview extends StoredInterestDeposit {
   policyId: string; fundName: string; unitsBefore: string; unitsHeldAfter: string
   previousClosingBalance: string; inputHash: string
 }
-interface InterestState { policyStatus?: string; fundType: string; canAddInterest: boolean; reason: string; records: StoredInterestDeposit[] }
+interface InterestState { policyStatus?: string; fundType: string; canAddInterest: boolean; canProcessMonthly?: boolean; reason: string; records: StoredInterestDeposit[]; monthlyBatches?: StoredMonthlyBatch[] }
+export interface MoneyMarketMonthlyPreview {
+  valuationDate: string; interestAmount: string; unitPrice: string; unitsBefore: string; unitsHeldAfter: string
+  previousClosingBalance: string; funeralPremium: string; allocationPercent: string; adminFeePercent: string; inputHash: string
+  rows: { type: string; description: string; movement: string; units: string; closingBalance: string }[]
+}
 const headers = () => ({ "Content-Type": "application/json", Authorization: `Bearer ${localStorage.getItem("token") || ""}` })
 
 export function useInterestDeposits(policyId: string, fundId: string) {
@@ -46,6 +51,21 @@ export function useInterestDeposits(policyId: string, fundId: string) {
     try { await refresh() }
     catch { throw new Error("Interest was saved, but could not be reloaded. Reopen this fund to verify it before continuing.") }
   }
+  const monthlyBase = base.replace(/interest-deposits$/, "money-market-monthly")
+  const monthlyRequest = async (path: string, body: unknown) => {
+    const res = await fetch(`${monthlyBase}${path}`, { method: "POST", headers: headers(), body: JSON.stringify(body) })
+    const data = await res.json()
+    if (!res.ok) throw new Error(data.message || "Could not process monthly transactions")
+    return data
+  }
+  const monthlyPreview = async (valuationDate: string, interestAmount: string): Promise<MoneyMarketMonthlyPreview> =>
+    monthlyRequest("/preview", { valuationDate, interestAmount })
+  const monthlyConfirm = async (p: MoneyMarketMonthlyPreview) => {
+    try { await monthlyRequest("", { valuationDate: p.valuationDate, interestAmount: p.interestAmount, inputHash: p.inputHash, confirmed: true }) }
+    catch (e) { await refresh().catch(() => {}); throw e }
+    try { await refresh() }
+    catch { throw new Error("Monthly transactions were saved, but could not be reloaded. Reopen this fund to verify them before continuing.") }
+  }
   const current = state.key === key ? state : { data: null, error: "" }
-  return { data: current.data, error: current.error, loading: !current.data && !current.error, preview, confirm }
+  return { data: current.data, error: current.error, loading: !current.data && !current.error, preview, confirm, monthlyPreview, monthlyConfirm }
 }

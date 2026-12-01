@@ -15,6 +15,7 @@ import { MonthlyProcessingSection } from "@/components/client/MonthlyProcessingS
 import { useMonthlyProcessing } from "@/hooks/useMonthlyProcessing"
 import { useInterestDeposits } from "@/hooks/useInterestDeposits"
 import { InterestDepositSection } from "@/components/client/InterestDepositSection"
+import { MoneyMarketMonthlySection } from "@/components/client/MoneyMarketMonthlySection"
 import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, latestClosingBalance, currentUnitsHeld } from "@/lib/investmentStatement"
 
 const card = "rounded-[1.75rem] bg-card border border-border shadow-sm p-6"
@@ -56,7 +57,8 @@ const PortfolioTracking = () => {
 
   const bought = purchases.data.find((p) => p.fundId === fundId)
   const deposits = interest.data?.records || []
-  const rows = buildStatement(purchases.data, fundId, adjustments.data, monthly.data, deposits)
+  const allBatches = [...(monthly.data || []), ...(interest.data?.monthlyBatches || [])]
+  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits)
   const latest = latestClosingBalance(rows)
   const canManage = !!permissions?.canManageFunding
   const eligible = funding.data?.status === "confirmed" && ["APPROVED", "ACTIVE"].includes(String(policy.status).toUpperCase())
@@ -82,16 +84,19 @@ const PortfolioTracking = () => {
           <Item label="Initial Purchase Date" value={bought ? formatDate(bought.purchaseDate) : null} />
           <Item label="Initial Unit Price" value={bought ? formatPrice(bought.unitPrice) : null} />
           <Item label="Initial Units Purchased" value={bought ? formatUnits(bought.units) : null} />
-          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, monthly.data || [], fundId, deposits)) : null} />
+          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits)) : null} />
           <Item label="Latest Closing Balance" value={interest.error ? "Unavailable — retry loading" : latest ? formatMoney(latest) : null} />
         </div>
       </div>
       {!bought && canManage && eligible && <div className={card}><PurchasePreviewSection policyId={policyId} fundId={fundId} onConfirm={purchases.confirm} /></div>}
-      {interest.data?.canAddInterest && <InterestDepositSection key={`${policyId}/${fundId}`} preview={interest.preview} confirm={interest.confirm} />}
+      {(interest.data?.canAddInterest || interest.data?.canProcessMonthly) && <div className="flex flex-wrap gap-3">
+        {interest.data?.canAddInterest && <InterestDepositSection key={`${policyId}/${fundId}`} preview={interest.preview} confirm={interest.confirm} />}
+        {interest.data?.canProcessMonthly && <MoneyMarketMonthlySection key={`mm/${policyId}/${fundId}`} preview={interest.monthlyPreview} confirm={interest.monthlyConfirm} />}
+      </div>}
       {bought && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
       {interest.error && <p role="alert" className="text-sm text-destructive">{interest.error}</p>}
       {interest.data?.fundType === "Money Market" && !interest.data.canAddInterest && interest.data.reason && <p className="text-sm text-muted-foreground">{interest.data.reason}</p>}
-      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={monthly.data} deposits={deposits} /></div>}
+      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} /></div>}
     </div>
   )
 }

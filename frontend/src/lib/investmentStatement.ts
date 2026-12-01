@@ -22,9 +22,10 @@ export interface StoredInterestDeposit { fundId: string; transactionDate: string
 export interface StoredMarketAdjustment { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; adjustment: string; newClosingBalance: string; sequence?: number }
 
 export interface StoredMonthlyBatch { fundId: string; valuationDate: string; newUnitPrice: string; previousUnitPrice?: string; sequence?: number; funeralUnits?: string | null; adminFeeUnits?: string | null; unitsHeldAfter?: string | null
+  kind?: "MONEY_MARKET"; interestUnits?: string | null
   rows: { type: string; description: string; movement: string; closingBalance: string }[] }
 
-const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE" }
+const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE", MONTHLY_INTEREST: "MONTHLY_INTEREST" }
 
 /** Rows from stored records only. Market Price Adjustment rows leave Number of Units blank (Excel convention). */
 export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = [], deposits: StoredInterestDeposit[] = []): StatementEntry[] {
@@ -40,7 +41,7 @@ export function buildStatement(purchases: StoredPurchase[], fundId: string | und
     // Each monthly batch expands into its stored rows, in stored order (expense units not yet calculated).
     ...batches.filter((b) => b.fundId === fundId).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).flatMap((b) => b.rows.map((r) => {
       const type = BATCH_TYPES[r.type] || "OTHER"
-      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance }
+      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "MONTHLY_INTEREST" && b.interestUnits ? b.interestUnits : r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance }
     })),
   ]
   return rows.map((e, i) => ({ e, i }))
@@ -90,9 +91,11 @@ export function batchRowUnitPrice(b: { newUnitPrice: string; previousUnitPrice?:
 
 /** Current units held: last monthly batch's stored unitsHeldAfter (legacy batches deduct nothing), else purchase units. */
 export function currentUnitsHeld(purchaseUnits: string, batches: StoredMonthlyBatch[], fundId: string, deposits: StoredInterestDeposit[] = []): string {
-  if (deposits.some(d => d.fundId === fundId)) {
+  if (deposits.some(d => d.fundId === fundId) || batches.some(b => b.fundId === fundId && b.kind === "MONEY_MARKET")) {
+    // Money Market: purchase units plus every stored unit movement, each exactly once.
     let held = purchaseUnits
-    for (const batch of batches.filter(b => b.fundId === fundId && b.funeralUnits)) held = subtractDecimal(held, subtractDecimal("0", batch.funeralUnits || "0"))
+    for (const batch of batches.filter(b => b.fundId === fundId && b.funeralUnits))
+      for (const u of [batch.interestUnits, batch.funeralUnits, batch.adminFeeUnits]) if (u) held = subtractDecimal(held, subtractDecimal("0", u))
     for (const deposit of deposits.filter(d => d.fundId === fundId)) held = subtractDecimal(held, subtractDecimal("0", deposit.addedUnits))
     return held
   }

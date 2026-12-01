@@ -90,3 +90,12 @@ test("Interest and funeral movements affect holdings exactly once, not cumulativ
   const deposits = [{ fundId: "f1", addedUnits: "12.34", unitsHeldAfter: "109.84" }, { fundId: "f1", addedUnits: "5.01", unitsHeldAfter: "114.85" }]
   assert.equal(m.exports.currentUnitsHeld("100.123456789", batches, "f1", deposits), "114.973456789")
 })
+test("Money Market monthly batch shows signed units per row and units held include interest, premium and fee", () => {
+  const b = { kind: "MONEY_MARKET", fundId: "f", valuationDate: "2026-02-01", newUnitPrice: "1.00", sequence: 1, interestUnits: "5", funeralUnits: "-6", adminFeeUnits: "-0.84",
+    rows: [{ type: "MONTHLY_INTEREST", description: "Monthly Interest", movement: "5.00", closingBalance: "1005.00" },
+      { type: "FUNERAL_PREMIUM", description: "Funeral Cover Premium", movement: "-6.00", closingBalance: "999.00" },
+      { type: "ADMIN_FEE", description: "Administration Fee", movement: "-0.84", closingBalance: "998.16" }] }
+  const rows = m.exports.buildStatement([], "f", [], [b])
+  assert.deepEqual(rows.map(r => [r.description, r.units]), [["Monthly Interest", "5"], ["Funeral Cover Premium", "-6"], ["Administration Fee", "-0.84"]])
+  assert.equal(m.exports.currentUnitsHeld("1000", [b], "f", []), "998.16")
+})

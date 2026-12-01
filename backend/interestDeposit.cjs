@@ -42,6 +42,19 @@ function getInterestDepositModel(mongoose) {
   return mongoose.model("PolicyInterestDeposit", schema);
 }
 
+/** One head row per policy fund. Every Money Market writer updates it inside its transaction, so concurrent
+ * writers to different collections (interest vs monthly) conflict instead of both claiming the same sequence. */
+function getLedgerHeadModel(mongoose) {
+  if (mongoose.models.PolicyFundLedgerHead) return mongoose.models.PolicyFundLedgerHead;
+  const schema = new mongoose.Schema({ policyId: { type: String, required: true }, fundId: { type: String, required: true },
+    sequence: { type: Number, required: true }, ref: String }, { timestamps: true });
+  schema.index({ policyId: 1, fundId: 1 }, { unique: true });
+  return mongoose.model("PolicyFundLedgerHead", schema);
+}
+async function advanceLedgerHead(Head, { policyId, fundId, sequence, ref }, session) {
+  await Head.findOneAndUpdate({ policyId, fundId }, { $set: { sequence, ref } }, { upsert: true, session });
+}
+
 const view = (r) => ({
   id: str(r._id), policyId: r.policyId, fundId: r.fundId, fundName: r.fundName, fundType: r.fundType,
   type: r.type, transactionDate: r.transactionDate, sequence: r.sequence,
@@ -50,7 +63,13 @@ const view = (r) => ({
   closingBalance: str(r.closingBalance), authorisedBy: r.authorisedBy, confirmedAt: r.confirmedAt,
 });
 
-async function resolveInterestState({ policy, fundId, session, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInterestDeposit, isValidId = () => true }) {
+/** Read-only statement shape for stored Money Market monthly batches (same row layout as Prudential batches). */
+const mmView = (b) => ({ id: str(b._id), fundId: b.fundId, sequence: b.sequence, valuationDate: b.valuationDate, kind: "MONEY_MARKET",
+  newUnitPrice: str(b.unitPrice), interestUnits: str(b.interestUnits), funeralUnits: str(b.funeralUnits), adminFeeUnits: str(b.adminFeeUnits),
+  unitsHeldAfter: str(b.unitsHeldAfter), authorisedBy: b.authorisedBy, confirmedAt: b.confirmedAt,
+  rows: (b.rows || []).map(r => ({ type: r.type, description: r.description, movement: str(r.movement), closingBalance: str(r.closingBalance) })) });
+
+async function resolveInterestState({ policy, fundId, session, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInterestDeposit, PolicyMoneyMarketBatch, isValidId = () => true }) {
   if (!isValidId(fundId)) throw error("Invalid fund ID", 400, "INVALID_FUND");
   let selected;
   try { selected = JSON.parse(policy.form?.selectedFunds || "[]"); } catch { selected = []; }
@@ -61,12 +80,13 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
     throw error("Fund ownership could not be verified", 422, "FUND_OWNERSHIP");
   const query = { policyId: policy.id, fundId };
   const deposits = await read(PolicyInterestDeposit.find(query), session);
-  if (!isMoneyMarket(fund)) return { fund, deposits, eligible: false, reason: "Interest on Deposit is only available for Money Market funds" };
-  if (policy.status !== "ACTIVE") return { fund, deposits, eligible: false, reason: "Policy must be Active before adding interest" };
+  const mmBatches = PolicyMoneyMarketBatch ? await read(PolicyMoneyMarketBatch.find(query), session) : [];
+  if (!isMoneyMarket(fund)) return { fund, deposits, mmBatches, eligible: false, reason: "Interest on Deposit is only available for Money Market funds" };
+  if (policy.status !== "ACTIVE") return { fund, deposits, mmBatches, eligible: false, reason: "Policy must be Active before adding interest" };
   const funding = await read(PolicyFunding.findOne({ policyId: policy.id }), session);
-  if (funding?.status !== "confirmed") return { fund, deposits, eligible: false, reason: "Policy funding must be confirmed first" };
+  if (funding?.status !== "confirmed") return { fund, deposits, mmBatches, eligible: false, reason: "Policy funding must be confirmed first" };
   const purchase = await read(PolicyUnitPurchase.findOne({ ...query, type: "INITIAL" }), session);
-  if (!purchase) return { fund, deposits, eligible: false, reason: "Initial units must be purchased first" };
+  if (!purchase) return { fund, deposits, mmBatches, eligible: false, reason: "Initial units must be purchased first" };
   const legacy = PolicyMarketAdjustment ? await read(PolicyMarketAdjustment.find(query), session) : [];
   const batches = PolicyMonthlyBatch ? await read(PolicyMonthlyBatch.find(query), session) : [];
   const candidates = [
@@ -74,6 +94,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
     ...legacy.map(a => ({ date: a.valuationDate, price: str(a.newUnitPrice), balance: str(a.newClosingBalance), sequence: a.sequence, ref: `adjustment:${a._id}` })),
     ...batches.map(b => ({ date: b.valuationDate, price: str(b.newUnitPrice), balance: str(b.rows?.[2]?.closingBalance), sequence: b.sequence, ref: `batch:${b._id}` })),
     ...deposits.map(d => ({ date: d.transactionDate, price: str(d.unitPrice), balance: str(d.closingBalance), sequence: d.sequence, ref: `interest:${d._id}` })),
+    ...mmBatches.map(b => ({ date: b.valuationDate, price: str(b.unitPrice), balance: str(b.rows?.[2]?.closingBalance), sequence: b.sequence, ref: `mm-monthly:${b._id}` })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.sequence - b.sequence);
   const prior = candidates[candidates.length - 1];
   for (const c of candidates) {
@@ -84,10 +105,11 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   assertMoneyMarketPrice(fund, purchase.unitPrice);
   assertMoneyMarketPrice(fund, prior.price);
   // Unit movements exactly once, never balance/price nor cumulative snapshots.
-  const units = batches.reduce((u, b) => b.funeralUnits == null ? u : u.plus(exact(b.funeralUnits)), exact(purchase.units));
-  const held = deposits.reduce((u, d) => u.plus(exact(d.addedUnits)), units);
+  const units = batches.reduce((u, b) => b.funeralUnits == null ? u : u.plus(exact(b.funeralUnits)).plus(b.adminFeeUnits == null ? 0 : exact(b.adminFeeUnits)), exact(purchase.units));
+  const withInterest = deposits.reduce((u, d) => u.plus(exact(d.addedUnits)), units);
+  const held = mmBatches.reduce((u, b) => u.plus(exact(b.interestUnits)).plus(exact(b.funeralUnits)).plus(exact(b.adminFeeUnits)), withInterest);
   if (held.lt(0)) throw error("Stored units require review");
-  return { fund, deposits, purchase, prior, eligible: true, unitsBefore: exact(held).toFixed(),
+  return { fund, deposits, mmBatches, purchase, prior, eligible: true, unitsBefore: exact(held).toFixed(),
     previousClosingBalance: exact(prior.balance).toFixed(2), sequence: Math.max(...candidates.map(c => c.sequence)) + 1,
     fundingRevision: funding.revision, fundingConfirmedAt: funding.confirmedAt };
 }
@@ -122,15 +144,16 @@ function createInterestDepositHandlers({ User, Organisation, requireRootOrgAcces
     const access = await requireInvestmentPolicyAccess(req, res); if (!access) return;
     try {
       const state = await resolveInterestState({ ...deps, policy: access.policy, fundId: req.params.fundId });
-      res.json({ policyStatus: access.policy.status, fundType: state.fund.type, eligible: state.eligible, canAddInterest: state.eligible && access.permissions.canExecuteInvestmentTransactions,
-        reason: state.reason || "", records: state.deposits.map(view) });
+      res.json({ policyStatus: access.policy.status, fundType: state.fund.type, eligible: state.eligible, canAddInterest: state.eligible && access.permissions.canExecuteInvestmentTransactions, canProcessMonthly: state.eligible && access.permissions.canExecuteInvestmentTransactions,
+        reason: state.reason || "", records: state.deposits.map(view), monthlyBatches: (state.mmBatches || []).map(mmView) });
     } catch (e) {
       // Ineligible legacy holdings must not hide the immutable statement history.
       if (e.validation || e.status === 422) {
         try {
           const fund = await deps.AssetManagerFund.findById(req.params.fundId).lean();
           const records = await deps.PolicyInterestDeposit.find({ policyId: access.policy.id, fundId: req.params.fundId }).lean();
-          return res.json({ policyStatus: access.policy.status, fundType: fund?.type || "", eligible: false, canAddInterest: false, reason: e.message, records: records.map(view) });
+          const mm = deps.PolicyMoneyMarketBatch ? await deps.PolicyMoneyMarketBatch.find({ policyId: access.policy.id, fundId: req.params.fundId }).lean() : [];
+          return res.json({ policyStatus: access.policy.status, fundType: fund?.type || "", eligible: false, canAddInterest: false, reason: e.message, records: records.map(view), monthlyBatches: mm.map(mmView) });
         } catch (readError) { return sendError(res, readError); }
       }
       sendError(res, e);
@@ -163,9 +186,10 @@ function createInterestDepositHandlers({ User, Organisation, requireRootOrgAcces
 
 function registerInterestDeposits({ app, mongoose, authenticateToken, AuditLog, ...deps }) {
   const PolicyInterestDeposit = getInterestDepositModel(mongoose);
+  const Head = getLedgerHeadModel(mongoose);
   let indexReady;
   const ensureIndexes = () => {
-    if (!indexReady) indexReady = Promise.all([PolicyInterestDeposit.createIndexes(), AuditLog.init()]).catch(e => { indexReady = undefined; throw e; });
+    if (!indexReady) indexReady = Promise.all([PolicyInterestDeposit.createIndexes(), Head.createIndexes(), AuditLog.init()]).catch(e => { indexReady = undefined; throw e; });
     return indexReady;
   };
   const persist = async (compute, req) => {
@@ -179,6 +203,7 @@ function registerInterestDeposits({ app, mongoose, authenticateToken, AuditLog, 
         for (const key of ["interestAmount", "unitPrice", "addedUnits", "unitsBefore", "unitsHeldAfter", "previousClosingBalance", "closingBalance"])
           decimal[key] = mongoose.Types.Decimal128.fromString(p[key]);
         const records = await PolicyInterestDeposit.create([decimal], { session });
+        await advanceLedgerHead(Head, { policyId: p.policyId, fundId: p.fundId, sequence: p.sequence, ref: `interest:${records[0]._id}` }, session);
         await AuditLog.create([{
           userId: p.authorisedBy.id, userName: p.authorisedBy.name, action: "INTEREST_ON_DEPOSIT_RECORDED",
           details: `Interest on Deposit recorded for fund ${p.fundId} on policy ${p.policyId}`,
@@ -197,4 +222,4 @@ function registerInterestDeposits({ app, mongoose, authenticateToken, AuditLog, 
   app.post(base, authenticateToken, h.confirm);
   return { PolicyInterestDeposit };
 }
-module.exports = { validateAmount, getInterestDepositModel, resolveInterestState, computeInterestDeposit, createInterestDepositHandlers, registerInterestDeposits };
+module.exports = { validateAmount, getInterestDepositModel, getLedgerHeadModel, advanceLedgerHead, exact, resolveInterestState, computeInterestDeposit, createInterestDepositHandlers, registerInterestDeposits };

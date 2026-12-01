@@ -1,5 +1,11 @@
 # Policy approval preview parity
 
+## Phase 4B — Money Market monthly processing
+- [x] Confirmed latest backup-main (45f804c, admin fee unit deductions) before implementing.
+- [x] Pure reusable calculation, atomic batch + audit, central Fee Configuration rate, zero interest/explicit zero premium, shared sequence guard with interest; Prudential path untouched.
+- [x] 153 automated tests passed.
+- [ ] Real staging run on an Active Money Market policy (persistence, indexes, transactions). Blocker: no authenticated staging access.
+
 ## Phase 4A — Active status discrepancy
 - [x] Trace client badge, policy API, investment access and interest preview/confirmation checks; client ACTIVE and policy APPROVED are separate lifecycle values.
 - [x] Identify policy status explicitly on the policy record and portfolio tracking, including the server-checked status; retain the strict stored Policy.status ACTIVE requirement and all existing permissions/calculations.

@@ -1316,11 +1316,18 @@ const { PolicyMonthlyBatch } = require("./monthlyProcessing.cjs").registerMonthl
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund, FeeConfig, Valuation: FundValuation, logAudit,
 });
-// Phase 4A: Money Market-only append-only interest + audit in one database transaction.
+// Phase 4A/4B: Money Market interest and monthly batches, each with audit in one database transaction.
+const PolicyMoneyMarketBatch = require("./moneyMarketMonthly.cjs").getMoneyMarketBatchModel(mongoose);
 const { PolicyInterestDeposit } = require("./interestDeposit.cjs").registerInterestDeposits({
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund,
-  PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment,
+  PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
+});
+require("./moneyMarketMonthly.cjs").registerMoneyMarketMonthly({
+  app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
+  getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund, FeeConfig,
+  PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
+  PolicyInterestDeposit: mongoose.models.PolicyInterestDeposit,
 });
 
 /** GET /api/funding/access — read-only: tells the UI whether the signed-in user may manage funding. */

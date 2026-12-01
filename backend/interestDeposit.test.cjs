@@ -137,7 +137,8 @@ test("Interest and audit are in the same transaction; audit failure rolls back i
   const s=setup(); let staged=[], committed=[], audits=[];const routes={};
   const session={withTransaction:async fn=>{staged=[];try{await fn();committed.push(...staged);}catch(e){staged=[];throw e;}},endSession:async()=>{}};
   const Model={find:()=>q(committed),createIndexes:async()=>{},create:async docs=>{staged.push(...docs);return docs.map(d=>({toObject:()=>d}));}};
-  const mongoose={models:{PolicyInterestDeposit:Model},Types:{Decimal128:{fromString:v=>v},ObjectId:{isValid:()=>true}},startSession:async()=>session};
+  const Head={createIndexes:async()=>{},findOneAndUpdate:async()=>{}};
+  const mongoose={models:{PolicyInterestDeposit:Model,PolicyFundLedgerHead:Head},Types:{Decimal128:{fromString:v=>v},ObjectId:{isValid:()=>true}},startSession:async()=>session};
   registerInterestDeposits({...s,app:{get:(p,...f)=>routes[`GET ${p}`]=f.at(-1),post:(p,...f)=>routes[`POST ${p}`]=f.at(-1)},mongoose,authenticateToken:()=>{},User,Organisation,requireRootOrgAccess,
     getPolicy:()=>({findOne:()=>q(s.policy)}),AuditLog:{init:async()=>{},create:async()=>{throw new Error("audit unavailable");}}});
   const p=await s.compute();const res={code:200,status(v){this.code=v;return this;},json(v){this.body=v;}};
@@ -153,7 +154,8 @@ test("Real persistence path stores Decimal128 interest and audit together after 
     assert.ok(indexes);assert.equal(options.session,session);
     records.push(...docs); return docs.map(d=>({toObject:()=>d}));
   }};
-  const mongoose={ models:{PolicyInterestDeposit:Model}, Types:{Decimal128,ObjectId:{isValid:()=>true}},startSession:async()=>session };
+  const heads=[];const Head={createIndexes:async()=>{},findOneAndUpdate:async(f,u,o)=>{assert.equal(o.session,session);heads.push(u.$set);}};
+  const mongoose={ models:{PolicyInterestDeposit:Model,PolicyFundLedgerHead:Head}, Types:{Decimal128,ObjectId:{isValid:()=>true}},startSession:async()=>session };
   registerInterestDeposits({...s,app:{get:(p,...f)=>routes[`GET ${p}`]=f.at(-1),post:(p,...f)=>routes[`POST ${p}`]=f.at(-1)},mongoose,authenticateToken:()=>{},User,Organisation,requireRootOrgAccess,
     getPolicy:()=>({findOne:()=>q(s.policy)}),AuditLog:{init:async()=>{},create:async(docs,options)=>{assert.equal(options.session,session);audit.push(...docs);}}});
   const p=await s.compute();const res={code:200,status(v){this.code=v;return this;},json(v){this.body=v;}};
@@ -161,5 +163,5 @@ test("Real persistence path stores Decimal128 interest and audit together after 
   assert.equal(res.code,201); assert.equal(records.length,1);assert.equal(audit.length,1);
   assert.equal(records[0].unitPrice.toString(),"1.00");assert.equal(records[0].interestAmount.toString(),"12.34");
   assert.equal(records[0].unitsHeldAfter.toString(),"1012.46345678901234567890123456789");
-  assert.equal(audit[0].action,"INTEREST_ON_DEPOSIT_RECORDED");assert.equal(audit[0].metadata.previousTransaction,"purchase:pu1");
+  assert.equal(heads.length,1);assert.equal(heads[0].sequence,1);assert.equal(audit[0].action,"INTEREST_ON_DEPOSIT_RECORDED");assert.equal(audit[0].metadata.previousTransaction,"purchase:pu1");
 });
