@@ -67,10 +67,11 @@ export function FundDetails({ managerId, fundId, onBack }: { managerId: string; 
       <div className="min-w-0"><h3 className="text-2xl font-semibold break-words">{data.fund.name}</h3><p className="text-muted-foreground mt-1">{data.assetManager.name}</p></div>
       <div className="flex flex-wrap gap-2">
         {data.fund.type === "Money Market" && permissions.canManageFunding && <Button variant="outline" onClick={() => setBulkOpen(true)}><Upload />Upload Monthly Interest</Button>}
+        {data.fund.type === "Prudential" && permissions.canManageFunding && <Button variant="outline" onClick={() => setBulkOpen(true)}><Upload />Upload Investment Returns</Button>}
         {permissions.canManageInvestments && <Button onClick={() => setDialog({})}><Plus />Record Unit Price</Button>}
       </div>
     </header>
-    {bulkOpen && <MoneyMarketBulkUploadDialog open onClose={() => setBulkOpen(false)} fundId={fundId} fundName={data.fund.name} managerName={data.assetManager.name} />}
+    {bulkOpen && <MoneyMarketBulkUploadDialog open onClose={() => setBulkOpen(false)} fundId={fundId} fundName={data.fund.name} managerName={data.assetManager.name} kind={data.fund.type === "Prudential" ? "investment-return" : "money-market"} />}
     {error && <p role="alert" className="text-destructive text-sm">{error}</p>}
     <dl className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
       {[['Fund Code', data.fund.code || '—'], ['Fund Type', data.fund.type], ['Risk Level', data.fund.risk], ['Status', data.fund.status]].map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="mt-1 text-sm font-medium break-words">{value}</dd></div>)}

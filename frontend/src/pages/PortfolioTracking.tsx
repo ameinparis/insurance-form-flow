@@ -14,6 +14,7 @@ import { InvestmentStatementSection } from "@/components/client/InvestmentStatem
 import { MonthlyProcessingSection } from "@/components/client/MonthlyProcessingSection"
 import { useMonthlyProcessing } from "@/hooks/useMonthlyProcessing"
 import { useInterestDeposits } from "@/hooks/useInterestDeposits"
+import { useInvestmentReturns } from "@/hooks/useInvestmentReturns"
 import { InterestDepositSection } from "@/components/client/InterestDepositSection"
 import { MoneyMarketMonthlySection } from "@/components/client/MoneyMarketMonthlySection"
 import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, latestClosingBalance, currentUnitsHeld } from "@/lib/investmentStatement"
@@ -37,6 +38,7 @@ const PortfolioTracking = () => {
   const adjustments = useMarketAdjustments(policyId)
   const monthly = useMonthlyProcessing(policyId)
   const interest = useInterestDeposits(policyId, fundId)
+  const investmentReturns = useInvestmentReturns(policyId)
   const { permissions } = useAuth()
   const back = () => navigate(`/clients/${id}/policies/${policyId}`)
 
@@ -58,7 +60,7 @@ const PortfolioTracking = () => {
   const bought = purchases.data.find((p) => p.fundId === fundId)
   const deposits = interest.data?.records || []
   const allBatches = [...(monthly.data || []), ...(interest.data?.monthlyBatches || [])]
-  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits)
+  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits, investmentReturns.data)
   const latest = latestClosingBalance(rows)
   const canManage = !!permissions?.canManageFunding
   const eligible = funding.data?.status === "confirmed" && ["APPROVED", "ACTIVE"].includes(String(policy.status).toUpperCase())
@@ -84,7 +86,7 @@ const PortfolioTracking = () => {
           <Item label="Initial Purchase Date" value={bought ? formatDate(bought.purchaseDate) : null} />
           <Item label="Initial Unit Price" value={bought ? formatPrice(bought.unitPrice) : null} />
           <Item label="Initial Units Purchased" value={bought ? formatUnits(bought.units) : null} />
-          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits)) : null} />
+          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits, investmentReturns.data)) : null} />
           <Item label="Latest Closing Balance" value={interest.error ? "Unavailable — retry loading" : latest ? formatMoney(latest) : null} />
         </div>
       </div>
@@ -96,7 +98,7 @@ const PortfolioTracking = () => {
       {bought && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
       {interest.error && <p role="alert" className="text-sm text-destructive">{interest.error}</p>}
       {interest.data?.fundType === "Money Market" && !interest.data.canAddInterest && interest.data.reason && <p className="text-sm text-muted-foreground">{interest.data.reason}</p>}
-      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} /></div>}
+      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} returns={investmentReturns.data} /></div>}
     </div>
   )
 }

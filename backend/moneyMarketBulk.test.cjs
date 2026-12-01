@@ -10,7 +10,7 @@ const orgs = { root: { isRootOrganisation: true }, external: { isRootOrganisatio
 const User = { findById: (id) => q(users[id]) }, Organisation = { findById: (id) => q(orgs[id]) };
 
 function mkPolicy(id, name, o = {}) {
-  return { id, clientId: "c-" + id, status: o.status || "ACTIVE", form: { fullName: name, funeralPremium: "20",
+  return { id, clientId: "c-" + id, status: o.status || "ACTIVE", form: { policyNumber: id, fullName: name, funeralPremium: "20",
     selectedFunds: JSON.stringify([{ id: o.fund || "f1", assetManagerId: "m1" }]), portfolioAllocations: JSON.stringify({ [o.fund || "f1"]: "30" }) } };
 }
 function setup(o = {}) {
@@ -21,7 +21,7 @@ function setup(o = {}) {
   const purchase = (q2) => q2.policyId === "POL-5" ? null : { _id: "pu-" + q2.policyId, purchaseDate: "2026-01-01", unitPrice: "1.00", units: "1000", closingBalance: "1000.00" };
   let failAuditFor = o.failAuditFor;
   const deps = {
-    User, Organisation, getPolicy: () => ({ find: (f) => q(() => policies.filter((p) => f.id.$in.includes(p.id))) }),
+    User, Organisation, getPolicy: () => ({ find: (f) => q(() => policies.filter((p) => f["form.policyNumber"].$in.includes(p.form.policyNumber))) }),
     AssetManagerFund: { findById: () => q(fund) }, PolicyFunding: { findOne: () => q({ status: "confirmed", revision: 1 }) },
     PolicyUnitPurchase: { findOne: (f) => q(purchase(f)) }, PolicyMonthlyBatch: { find: () => q([]) }, PolicyMarketAdjustment: { find: () => q([]) },
     PolicyInterestDeposit: { find: () => q([]) }, PolicyMoneyMarketBatch: { find: (f) => q(() => mm.filter((b) => b.policyId === f.policyId && b.fundId === f.fundId)) },

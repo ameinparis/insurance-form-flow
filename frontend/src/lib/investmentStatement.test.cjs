@@ -99,3 +99,13 @@ test("Money Market monthly batch shows signed units per row and units held inclu
   assert.deepEqual(rows.map(r => [r.description, r.units]), [["Monthly Interest", "5"], ["Funeral Cover Premium", "-6"], ["Administration Fee", "-0.84"]])
   assert.equal(m.exports.currentUnitsHeld("1000", [b], "f", []), "998.16")
 })
+
+test("Investment Return row follows same-date monthly batch; its units count in holdings", () => {
+  const b = { fundId: "f1", valuationDate: "2026-02-28", newUnitPrice: "3.1024", previousUnitPrice: "3.0798", sequence: 1, funeralUnits: "-4.5", adminFeeUnits: "-1", unitsHeldAfter: "994.5",
+    rows: [{ type: "MARKET_ADJUSTMENT", description: "Market Price Adjustment", movement: "1", closingBalance: "1001" }, { type: "FUNERAL_PREMIUM", description: "Funeral Cover Premium", movement: "-14", closingBalance: "987" }, { type: "ADMIN_FEE", description: "Administration Fee", movement: "-1", closingBalance: "986" }] }
+  const r = { fundId: "f1", valuationDate: "2026-02-28", sequence: 2, investmentReturn: "100.00", unitPrice: "3.1024", unitsAcquired: "32.2331", unitsHeldAfter: "1026.7331", closingBalance: "1086.00" }
+  const rows = m.exports.buildStatement([p({ purchaseDate: "2026-01-01" })], "f1", [], [b], [], [r])
+  assert.deepEqual(rows.map(x => x.description).slice(-2), ["Administration Fee", "Investment Return"])
+  assert.equal(rows[rows.length - 1].units, "32.2331")
+  assert.equal(m.exports.currentUnitsHeld("1000", [b], "f1", [], [r]), "1026.7331")
+})

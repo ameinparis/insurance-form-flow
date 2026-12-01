@@ -73,7 +73,7 @@ const view = (b) => ({
   valuationId: b.valuationId, valuationRevision: b.valuationRevision, authorisedBy: b.authorisedBy, confirmedAt: b.confirmedAt,
 });
 
-async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, Valuation, AssetManagerFund, FeeConfig }) {
+async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInvestmentReturn, Valuation, AssetManagerFund, FeeConfig }) {
   if (String(policy.status || "").toUpperCase() !== "ACTIVE") return fail(409, "NOT_ACTIVE", "Monthly processing is only available for active policies");
   const funding = await PolicyFunding.findOne({ policyId: policy.id }).lean();
   if (funding?.status !== "confirmed") return fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed first");
@@ -88,13 +88,18 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   // Prior state = latest stored transaction (purchase, legacy adjustment or monthly batch).
   const legacy = PolicyMarketAdjustment ? await PolicyMarketAdjustment.find({ policyId: policy.id, fundId: fid }).lean() : [];
   const batches = await PolicyMonthlyBatch.find({ policyId: policy.id, fundId: fid }).lean();
+  // Investment Returns: on a shared date monthly processing must come first, so a batch cannot follow a same/later-dated return.
+  const returns = PolicyInvestmentReturn ? await PolicyInvestmentReturn.find({ policyId: policy.id, fundId: fid }).lean() : [];
+  const blocking = returns.find((r) => r.valuationDate >= date);
+  if (blocking) return fail(409, "RETURN_RECORDED", `An Investment Return is already recorded on ${blocking.valuationDate}; monthly processing must be completed before the Investment Return on the same date`);
   const candidates = [
     { date: purchase.purchaseDate, price: str(purchase.unitPrice), balance: str(purchase.closingBalance), sequence: 0, ref: `purchase:${purchase._id}` },
     ...legacy.map((a) => ({ date: a.valuationDate, price: str(a.newUnitPrice), balance: str(a.newClosingBalance), sequence: a.sequence, ref: `adjustment:${a._id || a.sequence}` })),
     ...batches.map((b) => ({ date: b.valuationDate, price: str(b.newUnitPrice), balance: str(b.rows[2].closingBalance), sequence: b.sequence, ref: `batch:${b._id || b.sequence}` })),
+    ...returns.map((r) => ({ date: r.valuationDate, price: str(r.unitPrice), balance: str(r.closingBalance), sequence: r.sequence, ref: `return:${r._id || r.sequence}` })),
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.sequence - b.sequence));
   const prior = candidates[candidates.length - 1];
-  const nextSequence = Math.max(0, ...legacy.map((a) => a.sequence), ...batches.map((b) => b.sequence)) + 1;
+  const nextSequence = Math.max(0, ...legacy.map((a) => a.sequence), ...batches.map((b) => b.sequence), ...returns.map((r) => r.sequence)) + 1;
   if (batches.some((b) => b.valuationDate === date)) return fail(409, "DUPLICATE_BATCH", `Monthly processing already exists for ${date}`);
   if (date <= prior.date) return fail(409, "OUT_OF_ORDER", `Select a valuation date after the latest transaction (${prior.date})`);
 
@@ -124,7 +129,7 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
       let next = u.plus(str(b.funeralUnits));
       if (b.adminFeeUnits != null) next = next.plus(str(b.adminFeeUnits));
       return next;
-    }, new Decimal(str(purchase.units)).toSignificantDigits(34)).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
+    }, returns.reduce((u, r) => u.plus(str(r.unitsAcquired)), new Decimal(str(purchase.units))).toSignificantDigits(34)).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
     previousClosingBalance: r2(prior.balance).toFixed(2), funeralPremium: full(premiumRaw),
     allocationPercent: full(allocRaw), adminFeePercent: full(feeRaw),
   };
@@ -144,11 +149,11 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   } };
 }
 
-function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyMarketAdjustment, PolicyUnitPurchase, AssetManagerFund, FeeConfig, toDecimal = (v) => v,
+function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyInvestmentReturn, Head, PolicyMarketAdjustment, PolicyUnitPurchase, AssetManagerFund, FeeConfig, toDecimal = (v) => v,
   User, Organisation, requireRootOrgAccess, getPolicy, PolicyFunding, Valuation, logAudit }) {
   const { requireInvestmentPolicyAccess } = createInvestmentGuards({ User, Organisation, requireRootOrgAccess, getPolicy });
   const { requireFundingManager } = createFundingGuard({ User, Organisation });
-  const deps = { PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, Valuation, AssetManagerFund, FeeConfig };
+  const deps = { PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInvestmentReturn, Valuation, AssetManagerFund, FeeConfig };
   const badDate = (res) => res.status(400).json({ code: "INVALID_DATE", message: "Select a valid valuation date" });
 
   const list = async (req, res) => {
@@ -191,6 +196,8 @@ function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyMarketAdjus
         valuationId: p.valuationId, valuationRevision: p.valuationRevision, purchaseId: p.purchaseId, inputHash: p.inputHash,
         authorisedBy: { id: actor.id, name: actor.name }, confirmedAt: new Date(), history: [],
       });
+      // Shared Prudential ledger head, so Investment Returns claim the next sequence after this batch.
+      if (Head) await Head.findOneAndUpdate({ policyId: policy.id, fundId: p.fundId }, { $max: { sequence: p.sequence }, $set: { ref: `batch:${record._id}` } }, { upsert: true }).catch((e) => console.error("Ledger head update failed:", e));
       await logAudit({
         userId: actor.id, userName: actor.name, action: "MONTHLY_PROCESSING_RECORDED",
         details: `Monthly processing on ${date} recorded for fund ${p.fundId} on policy ${policy.id}`,
@@ -210,7 +217,9 @@ function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyMarketAdjus
 
 function registerMonthlyProcessing({ app, mongoose, authenticateToken, ...deps }) {
   const PolicyMonthlyBatch = getMonthlyBatchModel(mongoose);
-  const h = createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, ...deps,
+  const PolicyInvestmentReturn = require("./prudentialReturn.cjs").getInvestmentReturnModel(mongoose);
+  const Head = require("./interestDeposit.cjs").getLedgerHeadModel(mongoose);
+  const h = createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyInvestmentReturn, Head, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, ...deps,
     toDecimal: (v) => mongoose.Types.Decimal128.fromString(String(v)) });
   app.get("/api/policies/:policyId/monthly-batches", authenticateToken, h.list);
   app.get("/api/policies/:policyId/funds/:fundId/monthly-preview", authenticateToken, h.preview);
