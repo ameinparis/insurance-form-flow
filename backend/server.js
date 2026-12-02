@@ -1130,7 +1130,7 @@ app.post("/api/organisations", authenticateToken, async (req, res) => {
       return res.status(403).json({ message: "Forbidden: admin or superuser only" });
     }
 
-    const { name, code, allowedCalculators } = req.body || {};
+    const { name, code, allowedCalculators, parentOrganisationId = null, isRootOrganisation = false } = req.body || {};
 
     if (!name || !code) {
       return res.status(400).json({ message: "name and code are required" });
@@ -1154,6 +1154,11 @@ app.post("/api/organisations", authenticateToken, async (req, res) => {
       return res.status(400).json({ message: "An organisation with this code already exists" });
     }
 
+    // Root admins cannot create another root organisation
+    if (requesterRole !== "superuser" && isRootOrganisation) {
+      return res.status(403).json({ message: "Forbidden: root organisation admin cannot create a root organisation" });
+    }
+
     const orgData = {
       name: String(name).trim(),
       code: normalizedCode,
@@ -1163,13 +1168,8 @@ app.post("/api/organisations", authenticateToken, async (req, res) => {
 
     // Root organisation logic: only superusers can create root organisations
     if (requesterRole === "superuser") {
-      if (req.body?.isRootOrganisation === true) {
-        orgData.isRootOrganisation = true;
-        orgData.parentOrganisationId = null;
-      } else {
-        orgData.isRootOrganisation = false;
-        orgData.parentOrganisationId = req.body?.parentOrganisationId || null;
-      }
+      orgData.isRootOrganisation = Boolean(isRootOrganisation);
+      orgData.parentOrganisationId = parentOrganisationId || null;
     } else {
       // Admin: external organisation under their root
       const adminUser = await User.findById(req.user.userId).lean();
@@ -1227,7 +1227,24 @@ app.put("/api/organisations/:id", authenticateToken, requireRootOrgAccess, async
       return res.status(403).json({ message: "Forbidden: cannot modify the root organisation" });
     }
 
-    const { name, code, allowedCalculators, isActive, isRootOrganisation } = req.body || {};
+    // Root admins cannot edit their own organisation
+    if (requesterRole !== "superuser") {
+      const requesterOrg = await Organisation.findById(req.user.organisationId).lean();
+      if (requesterOrg && String(requesterOrg._id) === String(org._id)) {
+        return res.status(403).json({ message: "Forbidden: cannot edit your own organisation" });
+      }
+    }
+
+    const { name, code, allowedCalculators, isActive, isRootOrganisation, parentOrganisationId, createdBy } = req.body || {};
+
+    // Immutable fields - cannot be changed via this endpoint (root admins only)
+    if (requesterRole !== "superuser") {
+      const immutableFields = ["isRootOrganisation", "parentOrganisationId", "createdBy"];
+      const attempted = immutableFields.filter((f) => req.body?.[f] !== undefined);
+      if (attempted.length > 0) {
+        return res.status(403).json({ message: `Forbidden: cannot change ${attempted.join(", ")}` });
+      }
+    }
 
     if (name !== undefined) {
       const trimmed = String(name).trim();
@@ -2552,27 +2569,42 @@ app.patch("/api/new-quotes/:id/client", authenticateToken, async (req, res) => {
       return res.status(403).json({ message: "Client editing is only supported for annuity quotes" });
     }
 
-    const { client, termsAndConditions } = req.body || {};
-    const update = {};
+    const { client = {}, termsAndConditions } = req.body || {};
+    const CLIENT_FIELDS = ["fullName", "dateOfBirth", "gender", "idNumber", "contactNumber", "email"];
+    const REQUIRED_FIELDS = ["fullName", "dateOfBirth", "idNumber", "contactNumber", "email"];
 
-    if (client) {
-      if (client.fullName !== undefined) update["client.fullName"] = client.fullName;
-      if (client.dateOfBirth !== undefined) update["client.dateOfBirth"] = client.dateOfBirth;
-      if (client.gender !== undefined) update["client.gender"] = client.gender;
-      if (client.idNumber !== undefined) update["client.idNumber"] = client.idNumber;
-      if (client.contactNumber !== undefined) update["client.contactNumber"] = client.contactNumber;
-      if (client.email !== undefined) update["client.email"] = client.email;
+    const $set = {};
+    for (const field of CLIENT_FIELDS) {
+      if (client[field] !== undefined) $set[`client.${field}`] = client[field];
     }
 
-    if (termsAndConditions !== undefined) update["termsAndConditions"] = termsAndConditions;
+    if (termsAndConditions !== undefined) $set.termsAndConditions = termsAndConditions;
 
-    const updated = await Quotes.findOneAndUpdate(
-      query,
-      { $set: update },
-      { new: true }
-    );
-    if (!updated) return res.status(404).json({ message: "Quote not found" });
-    res.json({ quote: updated });
+    // Validate required fields against the merged result (existing values + incoming)
+    for (const field of REQUIRED_FIELDS) {
+      const value = client[field] !== undefined ? client[field] : quote.client?.[field];
+      if (!value) {
+        return res.status(400).json({ message: `Missing required field: ${field}` });
+      }
+    }
+
+    if (Object.keys($set).length === 0) {
+      return res.status(400).json({ message: "No editable fields provided" });
+    }
+
+    const updated = await Quotes.findOneAndUpdate(query, { $set }, { new: true });
+
+    await logAudit({
+      userId: req.user.userId,
+      userEmail: req.user.email,
+      userName: req.user.name,
+      action: "QUOTE_UPDATED",
+      details: `Annuity quote ${quote.quoteId || req.params.id} client details updated`,
+      metadata: { quoteId: quote.quoteId, updatedFields: Object.keys($set) },
+      req,
+    });
+
+    res.json({ message: "Quote updated", quote: updated });
   } catch (e) {
     console.error("Update quote client error:", e);
     res.status(500).json({ message: "Failed to update quote client" });
@@ -2622,7 +2654,40 @@ app.delete("/api/new-quotes/:id", authenticateToken, async (req, res) => {
 
 app.get("/api/users", authenticateToken, async (req, res) => {
   try {
-    const users = await User.find().select("-password");
+    const authUser = await User.findById(req.user.userId).select("role organisationId").lean();
+    if (!authUser) {
+      return res.status(401).json({ message: "User not found" });
+    }
+
+    const requesterRole = String(authUser.role || "").toLowerCase();
+    const isSuperuser = requesterRole === "superuser";
+    const isAdmin = requesterRole === "admin";
+
+    if (!isSuperuser && !isAdmin) {
+      return res.status(403).json({ message: "Forbidden: user management access denied" });
+    }
+
+    let query = {};
+
+    if (!isSuperuser) {
+      // Root Admin gate: their organisation must be the root organisation
+      if (!authUser.organisationId) {
+        return res.status(400).json({ message: "User is not assigned to an organisation" });
+      }
+
+      const requesterOrg = await Organisation.findById(authUser.organisationId).select("_id isRootOrganisation").lean();
+      if (!requesterOrg) {
+        return res.status(404).json({ message: "Organisation not found" });
+      }
+      if (!requesterOrg.isRootOrganisation) {
+        return res.status(403).json({ message: "Forbidden: external organisation users cannot manage users" });
+      }
+
+      // Root Admin sees users across all organisations, but never platform superuser accounts
+      query = { role: { $ne: "superuser" } };
+    }
+
+    const users = await User.find(query).select("-password");
     res.json(users);
   } catch (e) {
     console.error("Fetch users error:", e);
@@ -2633,50 +2698,110 @@ app.get("/api/users", authenticateToken, async (req, res) => {
 /** Update user by id */
 app.put("/api/users/:id", authenticateToken, async (req, res) => {
   try {
-    const target = await User.findById(req.params.id)
-    if (!target) return res.status(404).json({ message: "User not found" })
+    const actor = await User.findById(req.user.userId).select("role organisationId").lean();
+    if (!actor) return res.status(401).json({ message: "Unauthorized" });
 
-    const actor = await User.findById(req.user.userId)
-    if (!actor) return res.status(401).json({ message: "Unauthorized" })
+    const actorRole = String(actor.role || "").toLowerCase();
+    const isSuperuser = actorRole === "superuser";
+    const isAdmin = actorRole === "admin";
 
-    const actorRole = String(actor.role || "").toLowerCase()
-    const targetRole = String(target.role || "").toLowerCase()
-
-    if (actorRole !== "superuser" && actorRole !== "admin") {
-      return res.status(403).json({ message: "Forbidden: admin or superuser only" })
+    if (!isSuperuser && !isAdmin) {
+      return res.status(403).json({ message: "Forbidden: superuser or root organisation admin only" });
     }
 
-    if (actorRole !== "superuser") {
-      if (targetRole === "superuser") {
-        return res.status(403).json({ message: "Forbidden: cannot update super admins" })
+    // Root Admin gate: their organisation must be the root organisation
+    let actorOrg = null;
+    if (!isSuperuser) {
+      if (!actor.organisationId) {
+        return res.status(400).json({ message: "User is not assigned to an organisation" });
       }
-      if (targetRole === "admin") {
-        return res.status(403).json({ message: "Forbidden: cannot update other admins" })
+
+      actorOrg = await Organisation.findById(actor.organisationId).select("_id isRootOrganisation").lean();
+      if (!actorOrg) {
+        return res.status(404).json({ message: "Organisation not found" });
       }
-      const nextRole = String(req.body?.role || target.role || "").toLowerCase()
+      if (!actorOrg.isRootOrganisation) {
+        return res.status(403).json({ message: "Forbidden: external organisation users cannot manage users" });
+      }
+    }
+
+    // Superuser: any user by id. Root Admin: any non-superuser by id.
+    const query = isSuperuser ? { _id: req.params.id } : { _id: req.params.id, role: { $ne: "superuser" } };
+
+    const target = await User.findOne(query);
+    if (!target) return res.status(404).json({ message: "User not found" });
+
+    const targetRole = String(target.role || "").toLowerCase();
+
+    // Nobody may modify a platform superuser account
+    if (targetRole === "superuser") {
+      return res.status(403).json({ message: "Forbidden: cannot update super admins" });
+    }
+
+    // Never allow promotion to superuser
+    if (req.body?.role !== undefined) {
+      const nextRole = String(req.body.role || "").toLowerCase();
+
+      if (!["user", "admin"].includes(nextRole)) {
+        return res.status(400).json({ message: "Invalid role: role must be user or admin" });
+      }
+
       if (nextRole === "superuser") {
-        return res.status(403).json({ message: "Forbidden: cannot assign super admin role" })
+        return res.status(403).json({ message: "Forbidden: cannot assign super admin role" });
       }
     }
 
-    const allowedFields = ["firstName", "lastName", "email", "role", "isActive"]
-    const updates = {}
+    // Resolve the organisation the user will belong to after this update
+    let nextOrganisationId = target.organisationId || null;
+    if (req.body?.organisationId !== undefined) {
+      const requestedOrgId = req.body.organisationId;
+      if (!requestedOrgId) {
+        return res.status(400).json({ message: "organisationId cannot be null" });
+      }
+      const nextOrg = await Organisation.findById(requestedOrgId).select("_id isRootOrganisation").lean();
+      if (!nextOrg) {
+        return res.status(400).json({ message: "Invalid organisationId" });
+      }
+      nextOrganisationId = nextOrg._id;
+    }
+
+    // Determine the resulting organisation so role rules can be enforced
+    const resultOrg = nextOrganisationId
+      ? await Organisation.findById(nextOrganisationId).select("_id isRootOrganisation").lean()
+      : null;
+
+    // admin role is only valid inside the Root Organisation
+    if (resultOrg && !resultOrg.isRootOrganisation) {
+      const desiredRole = req.body?.role !== undefined
+        ? String(req.body.role).toLowerCase()
+        : targetRole;
+      if (desiredRole === "admin") {
+        return res.status(403).json({ message: "Forbidden: external organisations can only have Advisors (role: user)" });
+      }
+    }
+
+    const allowedFields = ["firstName", "lastName", "email", "isActive", "role", "organisationId"];
+    const updates = {};
     for (const key of allowedFields) {
       if (req.body?.[key] !== undefined) {
-        updates[key] = req.body[key]
+        updates[key] = req.body[key];
       }
     }
 
-    if (updates.email !== undefined) updates.email = String(updates.email).toLowerCase().trim()
-    if (updates.role !== undefined) {
-      const normalized = String(updates.role).toLowerCase()
-      if (!["user", "admin", "superuser"].includes(normalized)) {
-        return res.status(400).json({ message: "Invalid role" })
-      }
-      updates.role = normalized
+    if (updates.email !== undefined) updates.email = String(updates.email).toLowerCase().trim();
+
+    if (updates.organisationId !== undefined) {
+      updates.organisationId = nextOrganisationId;
     }
 
-    const updated = await User.findByIdAndUpdate(req.params.id, updates, { new: true }).select("-password")
+    if (updates.role !== undefined) updates.role = String(updates.role).toLowerCase();
+
+    // Moving a user into an external organisation forces them back to Advisor
+    if (resultOrg && !resultOrg.isRootOrganisation) {
+      updates.role = "user";
+    }
+
+    const updated = await User.findByIdAndUpdate(req.params.id, updates, { new: true }).select("-password");
 
     await logAudit({
       userId: req.user.userId,
@@ -2686,41 +2811,47 @@ app.put("/api/users/:id", authenticateToken, async (req, res) => {
       details: `User ${updated?.email} updated by ${actor.email}`,
       metadata: { targetUserId: target._id, targetUserEmail: target.email, updates },
       req
-    })
+    });
 
-    res.json({ message: "Member updated successfully", user: updated })
+    res.json({ message: "Member updated successfully", user: updated });
   } catch (e) {
-    console.error("Update user error:", e)
-    res.status(500).json({ message: "Failed to update member" })
+    console.error("Update user error:", e);
+    res.status(500).json({ message: "Failed to update member" });
   }
-})
+});
 
-/** Delete user by id */
+/** Delete user by id (superuser only) */
 app.delete("/api/users/:id", authenticateToken, async (req, res) => {
   try {
-    const user = await User.findById(req.params.id).select("-password")
-    if (!user) return res.status(404).json({ message: "User not found" })
+    const actor = await User.findById(req.user.userId).select("role organisationId").lean();
+    if (!actor) return res.status(401).json({ message: "Unauthorized" });
 
-    const actor = await User.findById(req.user.userId).select("-password")
+    const actorRole = String(actor.role || "").toLowerCase();
+    if (actorRole !== "superuser") {
+      return res.status(403).json({ message: "Forbidden: superuser only" });
+    }
 
-    await user.deleteOne()
+    const query = { _id: req.params.id };
+
+    const user = await User.findOneAndDelete(query).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
 
     await logAudit({
       userId: req.user.userId,
-      userEmail: actor?.email,
-      userName: actor ? `${actor.firstName} ${actor.lastName}` : undefined,
+      userEmail: actor.email,
+      userName: `${actor.firstName} ${actor.lastName}`,
       action: "USER_DELETED",
       details: `User ${user.email} deleted`,
       metadata: { deletedUserId: user._id, deletedUserEmail: user.email },
       req
-    })
+    });
 
-    res.json({ message: "Member deleted successfully", id: req.params.id })
+    res.json({ message: "Member deleted successfully", id: req.params.id });
   } catch (e) {
-    console.error("Delete user error:", e)
-    res.status(500).json({ message: "Failed to delete member" })
+    console.error("Delete user error:", e);
+    res.status(500).json({ message: "Failed to delete member" });
   }
-})
+});
 
 
 // Utility function to fetch quote by ID
@@ -2846,10 +2977,20 @@ app.get("/api/quotes/:id/generate-pdf", authenticateToken, async (req, res) => {
   }
 });
 
+// Rough page count from a PDF buffer (works for Chrome's uncompressed page tree).
+function countPdfPages(buffer) {
+  const text = buffer.toString("latin1");
+  const matches = text.match(/\/Type\s*\/Page[^s]/g);
+  return matches ? matches.length : 0;
+}
+
 app.post("/api/quotes/html-to-pdf", authenticateToken, async (req, res) => {
+  let browser;
   try {
-    const { html } = req.body;
+    const { html, targetPages } = req.body;
     if (!html) return res.status(400).json({ error: "Missing HTML content" });
+
+    const target = Number(targetPages) > 0 ? Number(targetPages) : 0;
 
     const browser = await puppeteer.launch({
       headless: true,
@@ -2857,14 +2998,53 @@ app.post("/api/quotes/html-to-pdf", authenticateToken, async (req, res) => {
     });
 
     const page = await browser.newPage();
+    // A4 (210mm) with 12mm margins on every side => 186mm of printable width
+    // (703px @ 96dpi). The page is laid out at exactly that width so no element
+    // is ever wider than the printable area and nothing gets clipped.
+    const PRINT_WIDTH_PX = Math.round(((210 - 24) / 25.4) * 96);
+    const PRINT_HEIGHT_PX = Math.round(((297 - 24) / 25.4) * 96);
+
+    await page.setViewport({ width: PRINT_WIDTH_PX, height: PRINT_HEIGHT_PX });
+    await page.emulateMediaType("print");
     await page.setContent(html, { waitUntil: "networkidle0" });
     await new Promise(r => setTimeout(r, 800)); // small delay for fonts/images
 
-    const pdfBuffer = await page.pdf({
+    const pdfOptions = {
       format: "A4",
       printBackground: true,
-      margin: { top: "20mm", bottom: "20mm", left: "10mm", right: "10mm" },
-    });
+      margin: { top: "12mm", bottom: "12mm", left: "12mm", right: "12mm" },
+    };
+
+    let pdfBuffer;
+
+    if (target > 0) {
+      // 1) Analytic first guess: shrink so the measured content height fits the target pages.
+      const contentHeight = await page.evaluate(
+        () => document.documentElement.scrollHeight
+      );
+      const available = PRINT_HEIGHT_PX * target * 0.97; // safety margin for un-splittable blocks
+      let scale = contentHeight > available ? available / contentHeight : 1;
+      scale = Math.min(1, Math.max(0.6, scale));
+
+      pdfBuffer = await page.pdf({ ...pdfOptions, scale });
+
+      // 2) Verify and step down if the un-splittable tables still push a third page.
+      for (let i = 0; i < 5; i++) {
+        const pages = countPdfPages(pdfBuffer);
+        if (!pages || pages <= target || scale <= 0.6) break;
+        scale = Math.max(0.6, scale - 0.05);
+        pdfBuffer = await page.pdf({ ...pdfOptions, scale });
+      }
+
+      const finalPages = countPdfPages(pdfBuffer);
+      if (finalPages > target) {
+        console.warn(
+          `⚠️ html-to-pdf: could not fit into ${target} pages (got ${finalPages} at scale ${scale.toFixed(2)})`
+        );
+      }
+    } else {
+      pdfBuffer = await page.pdf(pdfOptions);
+    }
 
     await browser.close();
 
@@ -2876,6 +3056,7 @@ app.post("/api/quotes/html-to-pdf", authenticateToken, async (req, res) => {
     res.end(pdfBuffer);
   } catch (err) {
     console.error("❌ html-to-pdf failed:", err);
+    if (browser) await browser.close().catch(() => {});
     res.status(500).json({ error: "Failed to generate PDF" });
   }
 });
@@ -3554,20 +3735,59 @@ app.get("/api/policies/pipeline", authenticateToken, async (req, res) => {
 });
 
 // GET /api/dashboard/stats — Lightweight dashboard counts
-app.get("/api/dashboard/stats", authenticateToken, async (_req, res) => {
+app.get("/api/dashboard/stats", authenticateToken, async (req, res) => {
   try {
-    const [totalQuotations, convertedQuoteIds, activeClients, activePolicies] = await Promise.all([
-      Quote.countDocuments(),
-      Policy.distinct("quoteId", { status: { $in: ["APPROVED", "ACTIVE"] }, quoteId: { $nin: [null, ""] } }),
-      Client.countDocuments({ status: "ACTIVE" }),
-      Policy.countDocuments({ status: { $in: ["APPROVED", "ACTIVE"] } }),
-    ])
+    const authUser = await User.findById(req.user.userId).select("role organisationId").lean();
+    if (!authUser) {
+      return res.status(401).json({ message: "User not found" });
+    }
+
+    const requesterRole = String(authUser.role || "").toLowerCase();
+
+    // For non-superusers, require organisationId
+    if (requesterRole !== "superuser" && !authUser.organisationId) {
+      return res.status(400).json({ message: "User is not assigned to an organisation" });
+    }
+
+    const orgFilter = requesterRole === "superuser" ? {} : { organisationId: authUser.organisationId };
+
+    // Only Quotes has organisationId - can safely filter
+    // Client, Policy, Conversion do NOT have organisationId - cannot safely scope
+    const [totalQuotations] = await Promise.all([
+      Quotes.countDocuments(orgFilter),
+    ]);
+
+    let convertedQuotations = 0;
+    let activeClients = 0;
+    let activePolicies = 0;
+
+    if (requesterRole === "superuser") {
+      // Superuser sees global stats for all models
+      [convertedQuotations, activeClients, activePolicies] = await Promise.all([
+        Policy.distinct("quoteId", { status: { $in: ["APPROVED", "ACTIVE"] }, quoteId: { $nin: [null, ""] } }),
+        Client.countDocuments({ status: "ACTIVE" }),
+        Policy.countDocuments({ status: { $in: ["APPROVED", "ACTIVE"] } }),
+      ]);
+      convertedQuotations = convertedQuotations.length;
+    } else {
+      // For organisation users: these models lack organisationId
+      // Return 0 to avoid cross-organisation data leakage
+      convertedQuotations = 0;
+      activeClients = 0;
+      activePolicies = 0;
+    }
 
     res.json({
       totalQuotations,
-      convertedQuotations: convertedQuoteIds.length,
+      convertedQuotations,
       activeClients,
       activePolicies,
+      _meta: {
+        organisationScoped: requesterRole !== "superuser",
+        note: requesterRole !== "superuser"
+          ? "convertedQuotations, activeClients, activePolicies require organisationId on Client/Policy models for safe scoping"
+          : null,
+      },
     });
   } catch (e) {
     console.error("Dashboard stats error:", e);

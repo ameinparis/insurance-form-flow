@@ -684,10 +684,14 @@ export async function exportQuotePdf(
   const rootHtml = `<div class="pdf-root quote-document${compactClass} max-w-5xl mx-auto bg-white">${contentHtml}</div>`;
 
   const requestPdf = async (docHtml: string): Promise<Blob> => {
-    // PDF host only — path is identical to the main API.
+    // PDF host only — path is identical to the main API. Requires auth token.
+    const token = typeof window !== "undefined" ? localStorage.getItem("token") : null;
     const res = await fetch(`${PDF_API_BASE_URL}/api/quotes/html-to-pdf`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ html: docHtml }),
     });
     if (!res.ok) {
