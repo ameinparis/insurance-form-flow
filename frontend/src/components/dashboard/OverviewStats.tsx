@@ -13,7 +13,7 @@ interface OverviewStatsProps {
 }
 
 const cardBase =
-  "rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm"
+  "rounded-2xl bg-card border border-border shadow-sm"
 
 export const OverviewStats = ({ stats, loading, includeInternalStats = true }: OverviewStatsProps) => {
   const navigate = useNavigate()
@@ -24,7 +24,7 @@ export const OverviewStats = ({ stats, loading, includeInternalStats = true }: O
       value: stats.totalQuotations,
       subtitle: "All records (draft, pending, converted, rejected)",
       icon: FileText,
-      badge: "bg-blue-500/15 text-blue-500 dark:text-blue-400",
+      badge: "bg-information-surface text-information",
       to: "/quotes",
     },
     {
@@ -32,7 +32,7 @@ export const OverviewStats = ({ stats, loading, includeInternalStats = true }: O
       value: stats.convertedQuotations,
       subtitle: "Accepted, ready for onboarding",
       icon: CheckCircle2,
-      badge: "bg-emerald-500/15 text-emerald-500 dark:text-emerald-400",
+      badge: "bg-success-surface text-success",
       to: "/quotes",
     },
     {
@@ -40,7 +40,7 @@ export const OverviewStats = ({ stats, loading, includeInternalStats = true }: O
       value: stats.activeClients,
       subtitle: "Linked after quotation conversion",
       icon: Users,
-      badge: "bg-purple-500/15 text-purple-500 dark:text-purple-400",
+      badge: "bg-accent text-brand-steel",
       to: "/clients",
     },
     {
@@ -48,7 +48,7 @@ export const OverviewStats = ({ stats, loading, includeInternalStats = true }: O
       value: stats.activePolicies,
       subtitle: "Setup, verified and activated",
       icon: ShieldCheck,
-      badge: "bg-orange-500/15 text-orange-500 dark:text-orange-400",
+      badge: "bg-warning-surface text-warning",
       to: "/clients",
     },
   ].filter((card) => includeInternalStats !== false || card.title !== "Active Clients" && card.title !== "Active Policies")
@@ -75,18 +75,18 @@ export const OverviewStats = ({ stats, loading, includeInternalStats = true }: O
             <div className={`w-11 h-11 rounded-full flex items-center justify-center ${card.badge}`}>
               <card.icon className="h-5 w-5" strokeWidth={2} />
             </div>
-            <div className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors group-hover:border-slate-400 dark:group-hover:border-slate-500">
-              <ArrowUpRight className="h-4 w-4 text-slate-500 dark:text-slate-400" strokeWidth={2} />
+            <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center transition-colors group-hover:border-slate-400 dark:group-hover:border-slate-500">
+              <ArrowUpRight className="h-4 w-4 text-muted-foreground" strokeWidth={2} />
             </div>
           </div>
 
-          <p className="mt-5 text-base font-bold tracking-tight text-slate-900 dark:text-white leading-snug">
+          <p className="mt-5 text-base font-bold tracking-tight text-foreground leading-snug">
             {card.title}
           </p>
-          <p className="mt-1 text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
+          <p className="mt-1 financial-figure text-foreground">
             {card.value}
           </p>
-          <p className="mt-2 text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          <p className="mt-2 text-xs text-muted-foreground leading-relaxed">
             {card.subtitle}
           </p>
         </button>

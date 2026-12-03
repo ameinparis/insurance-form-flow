@@ -18,20 +18,20 @@ interface StatsCardsProps {
 }
 
 const COLORS = [
-  "#3b82f6", // blue
-  "#a855f7", // purple
-  "#10b981", // emerald
-  "#f59e0b", // amber
-  "#ef4444", // red
-  "#ec4899", // pink
+  "hsl(var(--primary))",
+  "hsl(var(--brand-sky))",
+  "hsl(var(--success))",
+  "hsl(var(--warning))",
+  "hsl(var(--destructive))",
+  "hsl(var(--brand-steel))",
 ]
 
 // Flat, soft-tinted icon badge styles (no gradients / glow)
 const CARD_STYLES = [
-  { badge: "bg-blue-500/15 text-blue-500 dark:text-blue-400" },
-  { badge: "bg-emerald-500/15 text-emerald-500 dark:text-emerald-400" },
-  { badge: "bg-purple-500/15 text-purple-500 dark:text-purple-400" },
-  { badge: "bg-orange-500/15 text-orange-500 dark:text-orange-400" },
+  { badge: "bg-information-surface text-information" },
+  { badge: "bg-success-surface text-success" },
+  { badge: "bg-accent text-brand-steel" },
+  { badge: "bg-warning-surface text-warning" },
 ]
 
 export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: StatsCardsProps) => {
@@ -105,7 +105,7 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
   }
 
   const cardBase =
-    "rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm"
+    "rounded-2xl bg-card border border-border shadow-sm"
 
   if (loading) {
     return (
@@ -140,15 +140,15 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${card.style.badge}`}>
                 <card.icon className="h-5 w-5" strokeWidth={2} />
               </div>
-              <div className="w-8 h-8 rounded-full border border-slate-200 dark:border-slate-700 flex items-center justify-center transition-colors group-hover:border-slate-400 dark:group-hover:border-slate-500">
-                <ArrowUpRight className="h-4 w-4 text-slate-500 dark:text-slate-400" strokeWidth={2} />
+              <div className="w-8 h-8 rounded-full border border-border flex items-center justify-center transition-colors group-hover:border-slate-400 dark:group-hover:border-slate-500">
+                <ArrowUpRight className="h-4 w-4 text-muted-foreground" strokeWidth={2} />
               </div>
             </div>
 
-            <p className="mt-5 text-sm font-medium text-slate-500 dark:text-slate-400 whitespace-normal leading-snug">
+            <p className="mt-5 text-sm font-medium text-muted-foreground whitespace-normal leading-snug">
               {card.title}
             </p>
-            <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
+            <p className="mt-1 financial-figure text-foreground">
               {card.value}
             </p>
             <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
@@ -161,8 +161,8 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
       {/* Pie chart */}
       <div className={`lg:col-span-3 ${cardBase} p-6 flex flex-col`}>
         <div className="mb-2">
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Quotes by Type</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5">Track quotes by type easily</p>
+          <h3 className="card-title text-foreground">Quotes by Type</h3>
+          <p className="text-sm text-muted-foreground mt-0.5">Track quotes by type easily</p>
         </div>
         {stats.pieData.length > 0 ? (
           <div className="flex-1 grid grid-cols-[1fr_auto] gap-6 items-center min-h-[220px]">
@@ -201,8 +201,8 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
                 </PieChart>
               </ResponsiveContainer>
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                <p className="text-3xl font-bold text-slate-900 dark:text-white tracking-tight">{stats.totalQuotes}</p>
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-3xl font-bold text-foreground tracking-tight">{stats.totalQuotes}</p>
+                <p className="text-xs text-muted-foreground">
                   {activeFilter ? activeFilter : "Total"}
                 </p>
               </div>
@@ -224,8 +224,8 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
                       style={{ backgroundColor: COLORS[index % COLORS.length] }}
                     />
                     <div className="flex flex-col leading-tight">
-                      <span className="text-sm font-medium text-slate-600 dark:text-slate-300">{entry.name}</span>
-                      <span className="text-base font-bold text-slate-900 dark:text-white">{pct}%</span>
+                      <span className="text-sm font-medium text-muted-foreground">{entry.name}</span>
+                      <span className="text-base font-bold text-foreground">{pct}%</span>
                     </div>
                   </button>
                 )
@@ -242,7 +242,7 @@ export const StatsCards = ({ quotes, loading, onTypeFilter, activeFilter }: Stat
           </div>
         ) : (
           <div className="flex-1 flex items-center justify-center min-h-[220px]">
-            <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No data available</p>
+            <p className="text-sm font-medium text-muted-foreground">No data available</p>
           </div>
         )}
       </div>

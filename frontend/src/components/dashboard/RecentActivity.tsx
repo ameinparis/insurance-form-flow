@@ -67,17 +67,17 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
           key: `${d.id}-submitted-${d.submittedAt}`,
           at: d.submittedAt,
           icon: mine ? Send : Inbox,
-          tone: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+          tone: "bg-warning-surface text-warning",
           tag: "Submitted",
           onClick: open(d),
           label: mine ? (
             <>
-              You sent <span className="font-bold text-slate-900 dark:text-white">{name(d)}</span> for
+              You sent <span className="font-bold text-foreground">{name(d)}</span> for
               approval{d.assignedToName ? ` to ${d.assignedToName}` : ""}
             </>
           ) : (
             <>
-              <span className="font-bold text-slate-900 dark:text-white">{name(d)}</span> was submitted
+              <span className="font-bold text-foreground">{name(d)}</span> was submitted
               for your approval{d.initiatedByName ? ` by ${d.initiatedByName}` : ""}
             </>
           ),
@@ -89,12 +89,12 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
           key: `${d.id}-approved-${d.approvedAt}`,
           at: d.approvedAt,
           icon: CheckCircle2,
-          tone: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+          tone: "bg-success-surface text-success",
           tag: "Approved",
           onClick: open(d),
           label: (
             <>
-              <span className="font-bold text-slate-900 dark:text-white">{name(d)}</span> was approved
+              <span className="font-bold text-foreground">{name(d)}</span> was approved
               {d.approvedByName ? ` by ${d.approvedByName}` : ""}
             </>
           ),
@@ -106,12 +106,12 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
           key: `${d.id}-rejected-${d.rejectedAt}`,
           at: d.rejectedAt,
           icon: XCircle,
-          tone: "bg-red-500/15 text-red-600 dark:text-red-400",
+          tone: "bg-destructive-surface text-destructive",
           tag: "Returned",
           onClick: open(d),
           label: (
             <>
-              <span className="font-bold text-slate-900 dark:text-white">{name(d)}</span> was returned
+              <span className="font-bold text-foreground">{name(d)}</span> was returned
               {d.rejectedByName ? ` by ${d.rejectedByName}` : ""}
             </>
           ),
@@ -123,13 +123,13 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
       key: `q-${quote.id}`,
       at: quote.createdAt,
       icon: FilePlus2,
-      tone: "bg-blue-500/15 text-blue-500 dark:text-blue-400",
+      tone: "bg-information-surface text-information",
       tag: quote.type || "Quote",
       onClick: () => navigate(`/quotes/${quote.id}?legacy=${quote.isLegacy || false}`),
       label: (
         <>
           Quote Created for{" "}
-          <span className="font-bold text-slate-900 dark:text-white">
+          <span className="font-bold text-foreground">
             {toTitleCase(quote.clientName || quote.fullName || quote.schemeName || "Unnamed")}
           </span>
         </>
@@ -142,11 +142,11 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
   }, [quotes, drafts, userId, limit, navigate])
 
   return (
-    <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm">
+    <div className="rounded-2xl bg-card border border-border shadow-sm">
       <div className="flex items-start justify-between gap-4 p-6 pb-4">
         <div>
-          <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Recent Activity</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
+          <h3 className="card-title text-foreground">Recent Activity</h3>
+          <p className="text-sm text-muted-foreground mt-1">
             Latest important actions across quotes, conversions, approvals and clients
           </p>
         </div>
@@ -166,7 +166,7 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
             ))}
           </div>
         ) : items.length === 0 ? (
-          <p className="py-10 text-center text-sm font-medium text-slate-500 dark:text-slate-400">
+          <p className="py-10 text-center text-sm font-medium text-muted-foreground">
             No activity yet.
           </p>
         ) : (
@@ -181,8 +181,8 @@ export const RecentActivity = ({ quotes, loading, limit = 6 }: RecentActivityPro
                   <item.icon className="h-5 w-5" strokeWidth={2} />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm text-slate-600 dark:text-slate-300 truncate">{item.label}</p>
-                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{formatWhen(item.at)}</p>
+                  <p className="text-sm text-muted-foreground truncate">{item.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{formatWhen(item.at)}</p>
                 </div>
                 <Badge
                   variant="outline"

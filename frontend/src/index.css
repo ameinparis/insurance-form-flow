@@ -1,3 +1,4 @@
+@import "./fonts.css";
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -7,39 +8,70 @@
 
 @layer base {
   :root {
-    /* Light mode - Clean minimal theme matching reference */
-    --background: 240 11% 96%;        /* #f2f3f6 - Light gray canvas */
-    --foreground: 240 10% 15%;        /* Dark text */
-
-    --card: 0 0% 99.6%;               /* #fefefe - Pure white panels */
-    --card-foreground: 240 10% 15%;
-
-    --popover: 0 0% 100%;
-    --popover-foreground: 240 10% 15%;
-
-    --brand-accent: 207 100% 62%;     /* Blue accent #418dff */
-    --primary: 210 95% 13%;           /* Navy blue #031d42 */
-    --primary-hover: 210 95% 16%;     /* Navy blue hover #052851 */
-    --primary-foreground: 0 0% 100%;
-    
-    --primary-gradient-from: 207 100% 62%;
-    --primary-gradient-to: 207 90% 55%;
-
-    --secondary: 210 40% 96%;
-    --secondary-foreground: 240 10% 15%;
-
-    --muted: 220 13% 91%;
-    --muted-foreground: 240 4% 46%;
-
-    --accent: 210 40% 96%;
-    --accent-foreground: 240 10% 15%;
-
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 240 6% 90%;
-    --input: 240 6% 90%;
-    --ring: 207 100% 62%;
+    --background: 210.000 30.000% 96.078%; /* #F2F5F8 */
+    --canvas: 212.000 30.612% 90.392%; /* #DFE6EE */
+    --foreground: 216.429 36.842% 14.902%; /* #182334 */
+    --card: 210.000 40.000% 98.039%; /* #F8FAFC */
+    --popover: 210.000 40.000% 98.039%; /* #F8FAFC */
+    --primary: 219.908 87.200% 50.980%; /* #155EEF */
+    --primary-hover: 220.541 83.710% 43.333%; /* #124ECB */
+    --primary-foreground: 0.000 0.000% 100.000%; /* #FFFFFF */
+    --secondary: 210.000 40.000% 96.078%; /* #F1F5F9 */
+    --muted: 212.000 30.612% 90.392%; /* #DFE6EE */
+    --muted-foreground: 220.645 13.191% 46.078%; /* #667085 */
+    --text-muted: 220.645 13.191% 46.078%; /* #667085 */
+    --accent: 219.429 100.000% 93.137%; /* #DCE8FF */
+    --accent-foreground: 219.908 87.200% 50.980%; /* #155EEF */
+    --border: 213.750 25.806% 87.843%; /* #D8DFE8 */
+    --input: 213.750 25.806% 87.843%; /* #D8DFE8 */
+    --input-surface: 210.000 40.000% 96.078%; /* #F1F5F9 */
+    --elevated: 210.000 40.000% 98.039%; /* #F8FAFC */
+    --hover: 219.429 100.000% 93.137%; /* #DCE8FF */
+    --ring: 219.908 87.200% 50.980%; /* #155EEF */
+    --graphite: 220.000 23.077% 12.745%; /* #191E28 */
+    --link: 219.908 87.200% 50.980%; /* #155EEF */
+    --ice: 203.894 52.074% 42.549%; /* #3478A5 */
+    --success: 153.402 66.897% 28.431%; /* #18794E */
+    --warning: 37.612 80.723% 32.549%; /* #966410 */
+    --destructive: 4.231 76.471% 40.000%; /* #B42318 */
+    --information: 219.908 87.200% 50.980%; /* #155EEF */
+    --success-surface: 144.000 38.462% 92.353%; /* #E4F3EA */
+    --warning-surface: 39.512 100.000% 91.961%; /* #FFF1D6 */
+    --destructive-surface: 9.000 83.333% 95.294%; /* #FDECE9 */
+    --information-surface: 219.429 100.000% 93.137%; /* #DCE8FF */
+    --brand-sky: 200.982 71.806% 55.490%;
+    --brand-steel: 203.894 52.074% 42.549%;
+    --brand-slate: 215.385 22.543% 33.922%;
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary-foreground: var(--foreground);
+    --destructive-foreground: var(--primary-foreground);
+    --brand-accent: var(--primary);
+    --primary-gradient-from: var(--primary);
+    --primary-gradient-to: var(--brand-steel);
+    --sidebar-background: var(--background);
+    --sidebar-foreground: var(--foreground);
+    --sidebar-primary: var(--primary);
+    --sidebar-primary-foreground: var(--primary-foreground);
+    --sidebar-accent: var(--accent);
+    --sidebar-accent-foreground: var(--accent-foreground);
+    --sidebar-accent-hover: var(--hover);
+    --sidebar-border: var(--border);
+    --sidebar-ring: var(--ring);
+    --sidebar-active: var(--accent);
+    --sidebar-active-foreground: var(--accent-foreground);
+    --shadow-frame: 0 2px 8px hsl(var(--graphite) / 0.04);
+    --font-ui: "Inter", system-ui, sans-serif;
+    --font-display: "Satoshi", system-ui, sans-serif;
+    --type-welcome: 2rem;
+    --type-page: 1.75rem;
+    --type-section: 1.375rem;
+    --type-card: 1.125rem;
+    --type-financial: 2.5rem;
+    --type-body: 0.875rem;
+    --type-label: 0.8125rem;
+    --type-supporting: 0.75rem;
+    color-scheme: light;
 
     --document-ink: 218 45% 15%;
     --document-copy: 218 18% 34%;
@@ -49,11 +81,11 @@
     --document-paper: 0 0% 100%;
     --document-accent: 199 100% 45%;
     --document-workspace: 216 14% 92%;
-    --preview-shell: 220 14% 97%;
-    --preview-toolbar: 0 0% 100%;
-    --preview-canvas: 220 14% 96%;
-    --preview-rule: 218 13% 90%;
-    --preview-divider: 220 10% 91%;
+    --preview-shell: var(--background);
+    --preview-toolbar: var(--card);
+    --preview-canvas: var(--canvas);
+    --preview-rule: var(--border);
+    --preview-divider: var(--border);
 
     --investment-low: 158 52% 32%;
     --investment-low-moderate: 183 65% 32%;
@@ -63,85 +95,50 @@
 
     --radius: 1rem;
 
-    /* Sidebar - Clean white with blue accents */
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 240 6% 35%;
-    --sidebar-primary: 207 100% 62%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 207 100% 96%;
-    --sidebar-accent-foreground: 240 10% 15%;
-    --sidebar-accent-hover: 207 90% 95%;
-    --sidebar-border: 240 6% 92%;
-    --sidebar-ring: 207 100% 62%;
-    --sidebar-active: 207 90% 95%;    /* Light blue for active state */
-    --sidebar-active-foreground: 207 100% 50%;  /* Blue text */
   }
 
   .dark {
-    /* Dark mode - Very dark navy matching reference dashboard */
-    --background: 225 30% 7%;               /* ~#0d1117 - Very dark body */
-    --foreground: 210 40% 98%;
-
-    --card: 225 30% 11%;                    /* ~#151b2b - Dark card panels */
-    --card-foreground: 210 40% 98%;
-
-    --popover: 225 30% 11%;
-    --popover-foreground: 210 40% 98%;
-
-    --brand-accent: 199 89% 48%;
-    --primary: 199 89% 48%;
-    --primary-hover: 199 89% 55%;
-    --primary-foreground: 225 30% 7%;
-    
-    --primary-gradient-from: 199 89% 48%;
-    --primary-gradient-to: 199 89% 55%;
-
-    --secondary: 225 25% 13%;
-    --secondary-foreground: 210 40% 98%;
-
-    --muted: 225 25% 13%;
-    --muted-foreground: 215 20% 55%;
-
-    --accent: 225 25% 15%;
-    --accent-foreground: 210 40% 98%;
-
-    --destructive: 0 70% 50%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 225 25% 15%;
-    --input: 225 25% 15%;
-    --ring: 199 89% 48%;
-
-    --document-ink: 218 45% 15%;
-    --document-copy: 218 18% 34%;
-    --document-muted: 218 12% 48%;
-    --document-rule: 214 22% 84%;
-    --document-wash: 210 33% 97%;
-    --document-paper: 0 0% 100%;
-    --document-accent: 199 100% 45%;
-    --document-workspace: 216 14% 92%;
-    --preview-shell: 220 14% 97%;
-    --preview-toolbar: 0 0% 100%;
-    --preview-canvas: 220 14% 96%;
-    --preview-rule: 218 13% 90%;
-    --preview-divider: 220 10% 91%;
-    --investment-low: 158 55% 65%;
-    --investment-low-moderate: 183 55% 65%;
-    --investment-moderate: 38 80% 65%;
-    --investment-moderate-high: 23 85% 68%;
-    --investment-high: 350 78% 73%;
-    
-    --sidebar-background: 225 30% 11%;      /* Match card color for consistent sidebar */
-    --sidebar-foreground: 210 40% 98%;
-    --sidebar-primary: 199 89% 48%;
-    --sidebar-primary-foreground: 225 30% 7%;
-    --sidebar-accent: 225 28% 14%;
-    --sidebar-accent-foreground: 210 40% 98%;
-    --sidebar-accent-hover: 225 28% 17%;
-    --sidebar-border: 225 25% 13%;
-    --sidebar-ring: 199 89% 48%;
-    --sidebar-active: 225 28% 15%;
-    --sidebar-active-foreground: 199 89% 60%;
+    --background: 220.000 36.000% 9.804%; /* #101622 */
+    --canvas: 218.182 32.353% 13.333%; /* #171F2D */
+    --foreground: 210.000 40.000% 96.078%; /* #F1F5F9 */
+    --card: 217.241 32.584% 17.451%; /* #1E293B */
+    --popover: 217.059 30.909% 21.569%; /* #263348 */
+    --primary: 219.908 87.200% 50.980%; /* #155EEF */
+    --primary-hover: 220.541 83.710% 43.333%; /* #124ECB */
+    --primary-foreground: 0.000 0.000% 100.000%; /* #FFFFFF */
+    --secondary: 217.059 30.909% 21.569%; /* #263348 */
+    --muted: 217.059 30.909% 21.569%; /* #263348 */
+    --muted-foreground: 215.122 28.671% 71.961%; /* #A3B4CC */
+    --text-muted: 216.000 19.417% 59.608%; /* #8494AC */
+    --accent: 218.571 49.123% 22.353%; /* #1D3155 */
+    --accent-foreground: 211.698 96.364% 78.431%; /* #93C5FD */
+    --border: 215.294 25.000% 26.667%; /* #334155 */
+    --input: 215.294 25.000% 26.667%; /* #334155 */
+    --input-surface: 217.059 30.909% 21.569%; /* #263348 */
+    --elevated: 217.059 30.909% 21.569%; /* #263348 */
+    --hover: 216.000 28.000% 24.510%; /* #2D3B50 */
+    --ring: 211.698 96.364% 78.431%; /* #93C5FD */
+    --graphite: 210.000 40.000% 96.078%; /* #F1F5F9 */
+    --link: 217.219 91.220% 59.804%; /* #3B82F6 */
+    --ice: 211.698 96.364% 78.431%; /* #93C5FD */
+    --success: 141.892 69.159% 58.039%; /* #4ADE80 */
+    --warning: 43.256 96.413% 56.275%; /* #FBBF24 */
+    --destructive: 0.000 90.604% 70.784%; /* #F87171 */
+    --information: 213.117 93.902% 67.843%; /* #60A5FA */
+    --success-surface: 159.474 47.500% 15.686%; /* #153B2E */
+    --warning-surface: 39.429 39.326% 17.451%; /* #3E321B */
+    --destructive-surface: 347.586 27.103% 20.980%; /* #44272D */
+    --information-surface: 218.571 49.123% 22.353%; /* #1D3155 */
+    --brand-sky: 200.982 71.806% 55.490%;
+    --brand-steel: 203.894 52.074% 42.549%;
+    --brand-slate: 215.385 22.543% 33.922%;
+    --card-foreground: var(--foreground);
+    --popover-foreground: var(--foreground);
+    --secondary-foreground: var(--foreground);
+    --destructive-foreground: var(--background);
+    --brand-accent: var(--primary);
+    --primary-gradient-from: var(--primary);
+    --primary-gradient-to: var(--brand-steel);
   }
 }
 
@@ -165,7 +162,7 @@
     border: 1px solid hsl(var(--preview-rule));
     border-radius: 1rem;
     background: hsl(var(--preview-shell));
-    box-shadow: 0 1px 2px hsl(220 13% 40% / 0.04);
+    box-shadow: 0 1px 2px hsl(var(--graphite) / 0.04);
   }
 
   .quotation-preview-toolbar {
@@ -419,21 +416,26 @@
 
   body {
     @apply bg-background text-foreground font-sans;
-    font-weight: 300;
-  }
-
-  p, span, label, li, td, th, input, textarea, select, button {
-    font-weight: 300;
+    font-size: var(--type-body);
+    font-weight: 400;
+    line-height: 1.5;
+    letter-spacing: 0;
   }
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading;
     font-weight: 700;
-    letter-spacing: -0.02em;
+    letter-spacing: 0;
   }
-
-  h1 { font-weight: 800; }
-  h2 { font-weight: 700; }
+  h1, h2 { font-size: var(--type-page); }
+  h3 { font-size: var(--type-section); }
+  h4 { font-size: var(--type-card); }
+  input, textarea, select { font-family: var(--font-ui); font-size: var(--type-body); font-weight: 400; }
+  label { font-size: var(--type-label); font-weight: 500; }
+  table { font-variant-numeric: tabular-nums; }
+  button, [role="tab"] { font-family: var(--font-ui); }
+  button { font-weight: 600; }
+  [role="tab"] { font-weight: 500; }
 }
 /* Reference-matched quotation refinement (screen + PDF share these) */
 @layer components {
@@ -472,3 +474,35 @@
   .quote-terms .quote-section-heading h3 { text-transform: none; letter-spacing: 0; color: hsl(var(--document-ink)); font-size: 1rem; font-weight: 500; }
   .quote-terms-copy { font-size: 0.75rem; font-weight: 300; line-height: 1.6; }
 }
+
+@layer components {
+  .welcome-heading { font-family: var(--font-display); font-size: var(--type-welcome); font-weight: 700; }
+  .page-title { font-family: var(--font-display); font-size: var(--type-page); font-weight: 700; }
+  .section-title { font-family: var(--font-display); font-size: var(--type-section); font-weight: 600; }
+  .card-title { font-family: var(--font-display); font-size: var(--type-card); font-weight: 600; }
+  .financial-figure { font-family: var(--font-display); font-size: var(--type-financial); font-weight: 700; font-variant-numeric: tabular-nums; }
+}
+/* Phase 1 compatibility bridge: existing neutral utility colours follow the global
+   palette without editing page structures. Product hue utilities and quote paper
+   are intentionally excluded. New code must use semantic utilities instead. */
+.application-theme :is(.bg-white):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--card)); }
+.application-theme :is(.bg-gray-50, .bg-slate-50):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--canvas)); }
+.application-theme :is(.bg-gray-100, .bg-slate-100):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--input-surface)); }
+.application-theme :is(.bg-gray-200, .bg-slate-200):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--muted)); }
+.application-theme :is(.text-gray-700, .text-gray-800, .text-gray-900, .text-slate-700, .text-slate-800, .text-slate-900):not(:where(.quote-paper, .quote-paper *)) { color: hsl(var(--foreground)); }
+.application-theme :is(.text-gray-400, .text-gray-500, .text-gray-600, .text-slate-400, .text-slate-500, .text-slate-600):not(:where(.quote-paper, .quote-paper *)) { color: hsl(var(--muted-foreground)); }
+.application-theme :is(.border-gray-100, .border-gray-200, .border-gray-300, .border-slate-100, .border-slate-200, .border-slate-300):not(:where(.quote-paper, .quote-paper *)) { border-color: hsl(var(--border)); }
+.dark .application-theme :is(.dark\:bg-slate-900, .dark\:bg-gray-900):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--canvas)); }
+.dark .application-theme :is(.dark\:bg-slate-800, .dark\:bg-gray-800):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--card)); }
+.dark .application-theme :is(.dark\:bg-slate-700, .dark\:bg-gray-700):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--input-surface)); }
+.dark .application-theme :is(.dark\:text-white, .dark\:text-slate-100, .dark\:text-slate-200, .dark\:text-slate-300, .dark\:text-gray-100, .dark\:text-gray-200, .dark\:text-gray-300):not(:where(.quote-paper, .quote-paper *)) { color: hsl(var(--foreground)); }
+.dark .application-theme :is(.dark\:text-slate-400, .dark\:text-slate-500, .dark\:text-gray-400, .dark\:text-gray-500):not(:where(.quote-paper, .quote-paper *)) { color: hsl(var(--muted-foreground)); }
+.dark .application-theme :is(.dark\:border-slate-600, .dark\:border-slate-700, .dark\:border-slate-800, .dark\:border-gray-600, .dark\:border-gray-700, .dark\:border-gray-800):not(:where(.quote-paper, .quote-paper *)) { border-color: hsl(var(--border)); }
+.application-theme :is(.hover\:bg-slate-50, .hover\:bg-slate-100, .hover\:bg-slate-200, .hover\:bg-slate-700, .hover\:bg-slate-800):hover:not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.application-theme :is(.hover\:bg-gray-50, .hover\:bg-gray-100, .hover\:bg-gray-200, .hover\:bg-gray-700, .hover\:bg-gray-800):hover:not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.dark .application-theme :is(.dark\:hover\:bg-slate-50, .dark\:hover\:bg-slate-100, .dark\:hover\:bg-slate-200, .dark\:hover\:bg-slate-700, .dark\:hover\:bg-slate-800):hover:not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.dark .application-theme :is(.dark\:hover\:bg-gray-50, .dark\:hover\:bg-gray-100, .dark\:hover\:bg-gray-200, .dark\:hover\:bg-gray-700, .dark\:hover\:bg-gray-800):hover:not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.application-theme .group:hover :is(.group-hover\:bg-slate-50, .group-hover\:bg-slate-100, .group-hover\:bg-slate-200, .group-hover\:bg-slate-700, .group-hover\:bg-slate-800):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.application-theme .group:hover :is(.group-hover\:bg-gray-50, .group-hover\:bg-gray-100, .group-hover\:bg-gray-200, .group-hover\:bg-gray-700, .group-hover\:bg-gray-800):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.dark .application-theme .group:hover :is(.dark\:group-hover\:bg-slate-50, .dark\:group-hover\:bg-slate-100, .dark\:group-hover\:bg-slate-200, .dark\:group-hover\:bg-slate-700, .dark\:group-hover\:bg-slate-800):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }
+.dark .application-theme .group:hover :is(.dark\:group-hover\:bg-gray-50, .dark\:group-hover\:bg-gray-100, .dark\:group-hover\:bg-gray-200, .dark\:group-hover\:bg-gray-700, .dark\:group-hover\:bg-gray-800):not(:where(.quote-paper, .quote-paper *)) { background-color: hsl(var(--hover)); }

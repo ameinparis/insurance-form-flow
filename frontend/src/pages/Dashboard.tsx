@@ -128,19 +128,19 @@ const Dashboard = () => {
   const displayQuotes = filteredQuotes.slice(0, maxDisplayQuotes)
 
   return (
-    <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+    <div className="relative min-h-full -m-6 bg-canvas">
+      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-canvas border-b border-border">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Dashboard</h2>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">Plan, prioritize, and accomplish your work with ease.</p>
+            <h2 className="page-title text-foreground">Dashboard</h2>
+            <p className="text-sm text-muted-foreground mt-1">Plan, prioritize, and accomplish your work with ease.</p>
           </div>
           <div className="flex items-center gap-3">
             {isRootOrgUser && (
               <Button
                 variant="outline"
                 onClick={() => setConvertOpen(true)}
-                className="px-5 py-2.5 rounded-full font-bold text-sm bg-transparent border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all active:scale-95"
+                className="px-5 py-2.5 rounded-full font-bold text-sm bg-transparent border border-border text-foreground hover:bg-slate-100 dark:hover:bg-slate-800 transition-all active:scale-95"
               >
                 <Repeat2 className="h-4 w-4 mr-2" />
                 Convert Quote to Policy
@@ -148,7 +148,7 @@ const Dashboard = () => {
             )}
             <Button
               onClick={() => navigate("/calculator")}
-              className="px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-full font-bold text-sm shadow-sm transition-all active:scale-95"
+              className="px-6 py-2.5 bg-primary hover:bg-primary-hover text-primary-foreground rounded-full font-bold text-sm shadow-sm transition-all active:scale-95"
             >
               + New Quote
             </Button>
@@ -174,17 +174,17 @@ const Dashboard = () => {
 
 
         {/* Recent Quotes Table */}
-        <Card className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl shadow-sm">
+        <Card className="bg-card border border-border rounded-2xl shadow-sm">
           <CardHeader className="flex flex-row items-center justify-between p-6 pb-4">
             <div>
-              <CardTitle className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">Recently Created</CardTitle>
-              <CardDescription className="text-sm text-slate-500 dark:text-slate-400 mt-1">Latest quotes created by your team</CardDescription>
+              <CardTitle className="card-title text-foreground">Recently Created</CardTitle>
+              <CardDescription className="text-sm text-muted-foreground mt-1">Latest quotes created by your team</CardDescription>
             </div>
             {recentQuotes.length > maxDisplayQuotes && (
               <Button
                 variant="outline"
                 onClick={() => navigate("/quotes")}
-                className="px-5 py-2 text-sm font-semibold text-slate-700 dark:text-slate-200 bg-transparent border border-slate-200 dark:border-slate-700 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all"
+                className="px-5 py-2 text-sm font-semibold text-foreground bg-transparent border border-border rounded-full hover:bg-slate-100 dark:hover:bg-slate-700/50 transition-all"
               >
                 Show All
               </Button>
@@ -196,20 +196,20 @@ const Dashboard = () => {
               <PageLoader />
             ) : recentQuotes.length === 0 ? (
               <div className="text-center py-16">
-                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">No quotes found.</p>
+                <p className="text-sm font-medium text-muted-foreground">No quotes found.</p>
               </div>
             ) : (
               <>
                 <div className="overflow-x-auto">
                   <Table className="w-full">
                     <TableHeader>
-                      <TableRow className="border-b border-slate-200 dark:border-slate-700 hover:bg-transparent">
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 pl-4 normal-case">Quote ID</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 normal-case">Client Name</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 normal-case">Type</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 normal-case">Created By</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 normal-case">Date</TableHead>
-                        <TableHead className="text-xs font-semibold text-slate-500 dark:text-slate-400 pb-4 text-right pr-4 normal-case">Actions</TableHead>
+                      <TableRow className="border-b border-border hover:bg-transparent">
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 pl-4 normal-case">Quote ID</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Client Name</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Type</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Created By</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Date</TableHead>
+                        <TableHead className="text-xs font-semibold text-muted-foreground pb-4 text-right pr-4 normal-case">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
 
@@ -223,10 +223,10 @@ const Dashboard = () => {
                           <TableCell className="py-5 pl-4">
                             <div className="flex items-center gap-3">
                               <PdfIcon size="sm" />
-                              <span className="font-semibold text-sm text-slate-900 dark:text-white">{quote.quoteId}</span>
+                              <span className="font-semibold text-sm text-foreground">{quote.quoteId}</span>
                             </div>
                           </TableCell>
-                          <TableCell className="py-5 text-sm font-semibold text-slate-900 dark:text-white">
+                          <TableCell className="py-5 text-sm font-semibold text-foreground">
                             {toTitleCase(quote.clientName || quote.fullName || quote.schemeName || "Unnamed")}
                           </TableCell>
                           <TableCell className="py-5">
@@ -237,10 +237,10 @@ const Dashboard = () => {
                               {quote.type || "Unknown"}
                             </Badge>
                           </TableCell>
-                          <TableCell className="py-5 text-sm text-slate-600 dark:text-slate-300">
+                          <TableCell className="py-5 text-sm text-muted-foreground">
                             {quote.createdByName || "—"}
                           </TableCell>
-                          <TableCell className="py-5 text-sm text-slate-500 dark:text-slate-400">
+                          <TableCell className="py-5 text-sm text-muted-foreground">
                             {new Date(quote.createdAt).toLocaleDateString()}
                           </TableCell>
                           <TableCell className="py-5 text-right pr-4">
@@ -252,7 +252,7 @@ const Dashboard = () => {
                                 onClick={(e) => handleDownloadPdf(e, quote.quoteId, quote.id, quote.isLegacy || false)}
                                 title="Download PDF"
                               >
-                                <Download className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+                                <Download className="h-4 w-4 text-foreground" />
                               </Button>
                               {userRole === "superuser" && (
                                 <AlertDialog>
@@ -267,7 +267,7 @@ const Dashboard = () => {
                                       }}
                                       title="Delete Quote"
                                     >
-                                      <Trash2 className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+                                      <Trash2 className="h-4 w-4 text-foreground" />
                                     </Button>
                                   </AlertDialogTrigger>
                                   <AlertDialogContent>
@@ -284,7 +284,7 @@ const Dashboard = () => {
                                           handleDeleteQuote(quote.id, quote.isLegacy || false)
                                           setDeleteQuoteId(null)
                                         }}
-                                        className="bg-red-500 hover:bg-red-600 text-white"
+                                        className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
                                       >
                                         Yes, Delete
                                       </AlertDialogAction>
@@ -300,8 +300,8 @@ const Dashboard = () => {
                   </Table>
                 </div>
 
-                <div className="flex items-center justify-between mt-6 pt-4 border-t border-slate-200 dark:border-slate-700">
-                  <p className="text-sm font-medium text-slate-500 dark:text-slate-400">
+                <div className="flex items-center justify-between mt-6 pt-4 border-t border-border">
+                  <p className="text-sm font-medium text-muted-foreground">
                     Showing {displayQuotes.length} of {filteredQuotes.length} quotes
                   </p>
                 </div>

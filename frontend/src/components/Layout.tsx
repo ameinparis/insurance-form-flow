@@ -71,9 +71,9 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <SidebarProvider>
-      <div className="w-full h-screen overflow-hidden bg-background">
+      <div className="application-theme w-full h-screen overflow-hidden bg-background">
         {/* Fixed Header */}
-        <header className="fixed top-0 left-0 right-0 z-50 mx-8 mt-6 h-[96px] flex items-center px-8 justify-between bg-card rounded-[40px] shadow-[0_2px_8px_rgba(0,0,0,0.04)] border-0">
+        <header className="fixed top-0 left-0 right-0 z-50 mx-8 mt-6 h-[96px] flex items-center px-8 justify-between bg-background rounded-[40px] shadow-frame border-0">
           {/* Logo */}
           <button
             type="button"
@@ -150,7 +150,7 @@ export function Layout({ children }: LayoutProps) {
           </div>
           {/* Scroll container has NO padding so `sticky top-0` sticks flush to its top edge.
               Padding lives on the inner wrapper, which pages still cancel with `-m-6`. */}
-          <main className="flex-1 overflow-auto bg-card rounded-3xl px-6 pb-6 pt-0 shadow-sm">{children}</main>
+          <main className="flex-1 overflow-auto bg-canvas rounded-3xl px-6 pb-6 pt-0 shadow-sm">{children}</main>
         </div>
       </div>
     </SidebarProvider>
