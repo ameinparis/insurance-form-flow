@@ -25,52 +25,72 @@ export default {
 				inter: ['Inter'],
 				raleway: ['Raleway', 'sans-serif'],
 			},
+			fontSize: { '3xl': ['1.75rem', '2.25rem'] },
+			letterSpacing: { tighter: '0', tight: '0', normal: '0', wide: '0', wider: '0', widest: '0' },
+			boxShadow: { frame: 'var(--shadow-frame)' },
 			colors: {
-				border: 'hsl(var(--border))',
-				input: 'hsl(var(--input))',
-				ring: 'hsl(var(--ring))',
-				background: 'hsl(var(--background))',
-				foreground: 'hsl(var(--foreground))',
+				'canvas': 'hsl(var(--canvas) / <alpha-value>)',
+				'elevated': 'hsl(var(--elevated) / <alpha-value>)',
+				'hover': 'hsl(var(--hover) / <alpha-value>)',
+				'graphite': 'hsl(var(--graphite) / <alpha-value>)',
+				'link': 'hsl(var(--link) / <alpha-value>)',
+				'ice': 'hsl(var(--ice) / <alpha-value>)',
+				'input-surface': 'hsl(var(--input-surface) / <alpha-value>)',
+				'text-muted': 'hsl(var(--text-muted) / <alpha-value>)',
+				'brand-sky': 'hsl(var(--brand-sky) / <alpha-value>)',
+				'brand-steel': 'hsl(var(--brand-steel) / <alpha-value>)',
+				'brand-slate': 'hsl(var(--brand-slate) / <alpha-value>)',
+				'primary-hover': 'hsl(var(--primary-hover) / <alpha-value>)',
+				success: { DEFAULT: 'hsl(var(--success) / <alpha-value>)', surface: 'hsl(var(--success-surface) / <alpha-value>)' },
+				warning: { DEFAULT: 'hsl(var(--warning) / <alpha-value>)', surface: 'hsl(var(--warning-surface) / <alpha-value>)' },
+				information: { DEFAULT: 'hsl(var(--information) / <alpha-value>)', surface: 'hsl(var(--information-surface) / <alpha-value>)' },
+				'destructive-surface': 'hsl(var(--destructive-surface) / <alpha-value>)',
+
+				border: 'hsl(var(--border) / <alpha-value>)',
+				input: 'hsl(var(--input) / <alpha-value>)',
+				ring: 'hsl(var(--ring) / <alpha-value>)',
+				background: 'hsl(var(--background) / <alpha-value>)',
+				foreground: 'hsl(var(--foreground) / <alpha-value>)',
 				primary: {
-					DEFAULT: 'hsl(var(--primary))',
-					foreground: 'hsl(var(--primary-foreground))'
+					DEFAULT: 'hsl(var(--primary) / <alpha-value>)',
+					foreground: 'hsl(var(--primary-foreground) / <alpha-value>)'
 				},
 				secondary: {
-					DEFAULT: 'hsl(var(--secondary))',
-					foreground: 'hsl(var(--secondary-foreground))'
+					DEFAULT: 'hsl(var(--secondary) / <alpha-value>)',
+					foreground: 'hsl(var(--secondary-foreground) / <alpha-value>)'
 				},
 				destructive: {
-					DEFAULT: 'hsl(var(--destructive))',
-					foreground: 'hsl(var(--destructive-foreground))'
+					DEFAULT: 'hsl(var(--destructive) / <alpha-value>)',
+					foreground: 'hsl(var(--destructive-foreground) / <alpha-value>)'
 				},
 				muted: {
-					DEFAULT: 'hsl(var(--muted))',
-					foreground: 'hsl(var(--muted-foreground))'
+					DEFAULT: 'hsl(var(--muted) / <alpha-value>)',
+					foreground: 'hsl(var(--muted-foreground) / <alpha-value>)'
 				},
 				accent: {
-					DEFAULT: 'hsl(var(--accent))',
-					foreground: 'hsl(var(--accent-foreground))'
+					DEFAULT: 'hsl(var(--accent) / <alpha-value>)',
+					foreground: 'hsl(var(--accent-foreground) / <alpha-value>)'
 				},
 				popover: {
-					DEFAULT: 'hsl(var(--popover))',
-					foreground: 'hsl(var(--popover-foreground))'
+					DEFAULT: 'hsl(var(--popover) / <alpha-value>)',
+					foreground: 'hsl(var(--popover-foreground) / <alpha-value>)'
 				},
 				card: {
-					DEFAULT: 'hsl(var(--card))',
-					foreground: 'hsl(var(--card-foreground))'
+					DEFAULT: 'hsl(var(--card) / <alpha-value>)',
+					foreground: 'hsl(var(--card-foreground) / <alpha-value>)'
 				},
 				sidebar: {
-					DEFAULT: 'hsl(var(--sidebar-background))',
-					foreground: 'hsl(var(--sidebar-foreground))',
-					primary: 'hsl(var(--sidebar-primary))',
-					'primary-foreground': 'hsl(var(--sidebar-primary-foreground))',
-					accent: 'hsl(var(--sidebar-accent))',
-					'accent-foreground': 'hsl(var(--sidebar-accent-foreground))',
-					'accent-hover': 'hsl(var(--sidebar-accent-hover))',
-					border: 'hsl(var(--sidebar-border))',
-					ring: 'hsl(var(--sidebar-ring))',
-					active: 'hsl(var(--sidebar-active))',
-					'active-foreground': 'hsl(var(--sidebar-active-foreground))'
+					DEFAULT: 'hsl(var(--sidebar-background) / <alpha-value>)',
+					foreground: 'hsl(var(--sidebar-foreground) / <alpha-value>)',
+					primary: 'hsl(var(--sidebar-primary) / <alpha-value>)',
+					'primary-foreground': 'hsl(var(--sidebar-primary-foreground) / <alpha-value>)',
+					accent: 'hsl(var(--sidebar-accent) / <alpha-value>)',
+					'accent-foreground': 'hsl(var(--sidebar-accent-foreground) / <alpha-value>)',
+					'accent-hover': 'hsl(var(--sidebar-accent-hover) / <alpha-value>)',
+					border: 'hsl(var(--sidebar-border) / <alpha-value>)',
+					ring: 'hsl(var(--sidebar-ring) / <alpha-value>)',
+					active: 'hsl(var(--sidebar-active) / <alpha-value>)',
+					'active-foreground': 'hsl(var(--sidebar-active-foreground) / <alpha-value>)'
 				}
 			},
 			borderRadius: {
