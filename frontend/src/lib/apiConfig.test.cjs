@@ -23,8 +23,19 @@ test("Exact embedded editor hostname routes every service to staging with or wit
     })
   }
 })
+
+test("Embedded editor hostname id-preview-- routes every service to staging regardless of env", () => {
+  const host = "id-preview--6e9c9db2-5106-42d1-9189-e6c560ce8768.lovable.app";
+  const expected = {
+    apiOrigin: staging, apiBaseUrl: `${staging}/api`, pdfOrigin: staging, teamApiBaseUrl: `${staging}/api`,
+  };
+  assert.deepEqual(resolveApiConfiguration(host, undefined), expected);
+  assert.deepEqual(resolveApiConfiguration(host, ""), expected);
+  assert.deepEqual(resolveApiConfiguration(host, "http://localhost:5002"), expected);
+  assert.deepEqual(resolveApiConfiguration(host, "https://production.example"), expected);
+})
 test("All other hostnames preserve environment origins and existing PDF and Team defaults", () => {
-  for (const host of ["quotation-generation.lovable.app", "localhost", "id-preview--6e9c9db2-5106-42d1-9189-e6c560ce8768.lovable.app", "preview--quotation-generation.lovable.app.example.com", "6e9c9db2-5106-42d1-9189-e6c560ce8768.lovableproject.com.example.com", "other.lovableproject.com", ""]) {
+  for (const host of ["quotation-generation.lovable.app", "localhost", "preview--quotation-generation.lovable.app.example.com", "6e9c9db2-5106-42d1-9189-e6c560ce8768.lovableproject.com.example.com", "other.lovableproject.com", ""]) {
     assert.deepEqual(resolveApiConfiguration(host, "https://production.example"), {
       apiOrigin: "https://production.example", apiBaseUrl: "https://production.example/api",
       pdfOrigin: "https://njs.exclusivelife.co.bw", teamApiBaseUrl: "http://localhost:5002/api",
