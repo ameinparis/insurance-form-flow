@@ -261,7 +261,7 @@ const Organisations = () => {
 
   return (
     <div className="-mx-6 -mb-6">
-      <div className="sticky top-0 z-30 bg-card px-6 pt-6 pb-4 flex items-center justify-between">
+      <div className="bg-canvas px-6 pt-6 pb-4 flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold mb-2">Organisations</h2>
           <p className="text-muted-foreground">Manage your organisations and their settings.</p>

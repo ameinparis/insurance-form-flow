@@ -21,7 +21,7 @@ import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, late
 
 const card = "rounded-[1.75rem] bg-card border border-border shadow-sm p-6"
 const Item = ({ label, value }: { label: string; value?: string | null }) => (
-  <div className="py-2.5 border-b border-border">
+  <div className="py-2.5 ">
     <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
     <p className="text-sm font-semibold mt-1 break-words">{value || "—"}</p>
   </div>

@@ -26,8 +26,8 @@ const Clients = () => {
   }, [clients, term])
 
   return (
-    <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+    <div className="relative min-h-full -m-6 bg-canvas">
+      <div className="px-6 pt-6 pb-4 bg-canvas :border-slate-800">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">Clients</h2>

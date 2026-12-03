@@ -129,7 +129,7 @@ const Dashboard = () => {
 
   return (
     <div className="relative min-h-full -m-6 bg-canvas">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-canvas border-b border-border">
+      <div className="px-6 pt-6 pb-4 bg-canvas ">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h2 className="page-title text-foreground">Dashboard</h2>
@@ -203,7 +203,7 @@ const Dashboard = () => {
                 <div className="overflow-x-auto">
                   <Table className="w-full">
                     <TableHeader>
-                      <TableRow className="border-b border-border hover:bg-transparent">
+                      <TableRow className=":bg-transparent">
                         <TableHead className="text-xs font-semibold text-muted-foreground pb-4 pl-4 normal-case">Quote ID</TableHead>
                         <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Client Name</TableHead>
                         <TableHead className="text-xs font-semibold text-muted-foreground pb-4 normal-case">Type</TableHead>

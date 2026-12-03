@@ -23,7 +23,7 @@ const ClientDetail = () => {
 
   if (loading || !client) {
     return (
-      <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900 p-6">
+      <div className="relative min-h-full -m-6 bg-canvas p-6">
         <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-10 text-center">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {loading ? "Loading client…" : error || "This client no longer exists."}
@@ -48,8 +48,8 @@ const ClientDetail = () => {
   ]
 
   return (
-    <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+    <div className="relative min-h-full -m-6 bg-canvas">
+      <div className="px-6 pt-6 pb-4 bg-canvas :border-slate-800">
         <button
           onClick={() => navigate(policyId ? `/clients/${client._id}` : "/clients")}
           className="inline-flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white mb-3"
@@ -90,7 +90,7 @@ const ClientDetail = () => {
             </h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-1">
               {details.map((item) => (
-                <div key={item.label} className="py-2.5 border-b border-slate-100 dark:border-slate-700/60">
+                <div key={item.label} className="py-2.5 :border-slate-700/60">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                     {item.label}
                   </p>
@@ -115,7 +115,7 @@ const ClientDetail = () => {
         {/* Many policies — list first, unless one is selected */}
         {policies.length > 1 && !selected && (
           <div className="rounded-[1.75rem] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <div className="px-7 py-5 border-b border-slate-100 dark:border-slate-700/60">
+            <div className="px-7 py-5 :border-slate-700/60">
               <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Policies ({policies.length})
               </h3>

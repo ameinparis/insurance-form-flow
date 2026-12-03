@@ -952,7 +952,7 @@ const ConvertToPolicy = () => {
             )
             return (
               <div className="rounded-2xl border border-gray-200 dark:border-slate-700 bg-card p-5 sm:p-7">
-                <div className="flex items-start justify-between gap-4 border-b border-gray-200 dark:border-slate-700 pb-5">
+                <div className="flex items-start justify-between gap-4 :border-slate-700 pb-5">
                   <div>
                     <h2 className="text-lg font-semibold text-foreground">Salary Details &amp; Income Configuration</h2>
                     <p className="mt-1 text-xs text-muted-foreground">Calculated from the selected quotation — read only</p>
@@ -1321,7 +1321,7 @@ const ConvertToPolicy = () => {
                         const pct = Number(allocations[fund.id] ?? 0)
                         const allocatedAmount = netInvestment * pct / 100
                         return (
-                          <tr key={fund.id} className="border-b border-gray-100 dark:border-slate-600">
+                          <tr key={fund.id} className=":border-slate-600">
                             <td className="px-4 py-3">
                               <div className="font-medium">{fund.name}</div>
                               <div className="text-xs text-muted-foreground">{fund.type}</div>

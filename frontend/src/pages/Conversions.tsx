@@ -114,8 +114,8 @@ const Conversions = () => {
     })
 
   return (
-    <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+    <div className="relative min-h-full -m-6 bg-canvas">
+      <div className="px-6 pt-6 pb-4 bg-canvas :border-slate-800">
         <h2 className="text-3xl font-bold tracking-tight text-slate-900 dark:text-white">
           Conversions
         </h2>
@@ -181,7 +181,7 @@ const Conversions = () => {
 
         {tab === "drafts" ? (
           <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-700/50">
+            <div className="px-6 py-4 :border-slate-700/50">
               <h3 className="text-sm font-bold text-slate-900 dark:text-white tracking-tight">
                 In Progress
               </h3>

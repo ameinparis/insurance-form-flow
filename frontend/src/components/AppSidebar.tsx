@@ -76,10 +76,10 @@ export function AppSidebar() {
   }, [quotationsActive])
 
   return (
-    <Sidebar variant="inset" className="w-64 bg-sidebar rounded-[40px] sticky top-0 h-[calc(100vh-7rem)] overflow-hidden border-0 shadow-sm">
-      <SidebarContent className="flex flex-col h-full">
+    <Sidebar collapsible="none" variant="sidebar" className="w-64 bg-background border-0 shadow-none">
+      <SidebarContent className="flex flex-col h-full overflow-y-auto">
         {/* MENU Section */}
-        <div className="px-4 pt-5 pb-3">
+        <div className="px-4 pt-6 pb-3">
           <div className="mb-4">
             <span className="text-[10px] font-medium text-muted-foreground/60 uppercase tracking-wider">Menu</span>
           </div>

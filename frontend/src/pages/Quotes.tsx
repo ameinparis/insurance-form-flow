@@ -170,7 +170,7 @@ const Quotes = () => {
 
   return (
     <div className="-m-6">
-      <div className="sticky top-0 z-30 bg-card px-6 pt-6 pb-4 flex items-center justify-between">
+      <div className="bg-canvas px-6 pt-6 pb-4 flex items-center justify-between">
         <div>
           <h2 className="text-3xl font-bold mb-2">Quotation Management</h2>
           <p className="text-muted-foreground">Manage and view all your insurance quotes.</p>
@@ -263,7 +263,7 @@ const Quotes = () => {
             <Table className="border-separate border-spacing-y-3 w-full">
 
               <TableHeader className="sticky top-0 z-10">
-                <TableRow className="bg-gray-200 dark:bg-slate-700 border-b border-gray-300 dark:border-gray-600 rounded-xl">
+                <TableRow className="bg-gray-200 dark:bg-slate-700 :border-gray-600 rounded-xl">
                   <TableHead className="font-medium text-gray-900 dark:text-gray-100 py-4 px-6 text-sm">
                     Quote ID
                   </TableHead>

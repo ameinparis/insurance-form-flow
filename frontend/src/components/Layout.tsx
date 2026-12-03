@@ -71,9 +71,9 @@ export function Layout({ children }: LayoutProps) {
 
   return (
     <SidebarProvider>
-      <div className="application-theme w-full h-screen overflow-hidden bg-background">
-        {/* Fixed Header */}
-        <header className="fixed top-0 left-0 right-0 z-50 mx-8 mt-6 h-[96px] flex items-center px-8 justify-between bg-background rounded-[40px] shadow-frame border-0">
+      <div className="application-theme w-full h-screen overflow-hidden bg-background flex flex-col">
+        {/* Full-width header */}
+        <header className="h-[72px] w-full flex items-center px-6 justify-between bg-background shrink-0">
           {/* Logo */}
           <button
             type="button"
@@ -84,22 +84,9 @@ export function Layout({ children }: LayoutProps) {
             <img
               src={isDarkMode ? darkModeLogo : lightModeLogo}
               alt="Exclusive Life Insurance"
-              className="h-14 w-auto object-contain"
+              className="h-12 w-auto object-contain"
             />
           </button>
-
-          {/* Center Search */}
-          {/* <div className="flex-1 max-w-2xl mx-8">
-            <div className="relative">
-              <Search className="absolute left-4 top-1/2 transform -translate-y-1/2 h-[18px] w-[18px] text-muted-foreground/60" />
-              <Input
-                placeholder="Search by client, type, quote ID, creator..."
-                value={globalSearchTerm}
-                onChange={handleSearchChange}
-                className="pl-11 h-11 bg-muted/50 border-0 rounded-full focus-visible:ring-1 focus-visible:ring-primary/30 focus-visible:bg-muted/70 transition-colors text-sm placeholder:text-muted-foreground/50"
-              />
-            </div>
-          </div> */}
 
           {/* Dark Mode Toggle + Avatar + User Info */}
           <div className="flex items-center gap-4 min-w-[280px] justify-end">
@@ -143,14 +130,14 @@ export function Layout({ children }: LayoutProps) {
           </div>
         </header>
 
-        {/* Sidebar and Main Content - aligned below header */}
-        <div className="flex gap-6 px-8 pt-[140px] pb-6 h-[calc(100vh)]">
-          <div className="flex-shrink-0 h-[calc(100vh-140px)]">
+        {/* Sidebar and Main Content */}
+        <div className="flex flex-1 overflow-hidden">
+          <div className="w-64 shrink-0 bg-background">
             <AppSidebar />
           </div>
-          {/* Scroll container has NO padding so `sticky top-0` sticks flush to its top edge.
-              Padding lives on the inner wrapper, which pages still cancel with `-m-6`. */}
-          <main className="flex-1 overflow-auto bg-canvas rounded-3xl px-6 pb-6 pt-0 shadow-sm">{children}</main>
+          <main className="flex-1 overflow-auto rounded-tl-[32px] bg-canvas p-8">
+            {children}
+          </main>
         </div>
       </div>
     </SidebarProvider>

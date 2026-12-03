@@ -21,7 +21,7 @@ const Administration = () => {
 
   return (
     <div className="-m-6">
-      <div className="sticky top-0 z-30 bg-canvas px-6 pt-6 pb-4">
+      <div className="bg-canvas px-6 pt-6 pb-4">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h2 className="page-title mb-2">Administration</h2>

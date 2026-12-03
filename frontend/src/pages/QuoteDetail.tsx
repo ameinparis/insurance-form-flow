@@ -232,7 +232,7 @@ const QuoteDetail = () => {
   };
 
   return (
-    <div className="-mx-6 -mb-6 min-h-screen bg-background p-3 sm:p-5">
+    <div className="-mx-6 -mb-6 min-h-screen bg-transparent p-3 sm:p-5">
       <DocumentViewer
         filename={`${quote.quoteId}.pdf`}
         actions={

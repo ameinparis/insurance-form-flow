@@ -158,7 +158,7 @@ const PolicyDraftPreview = () => {
 
   if (!draft) {
     return (
-      <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900 p-6">
+      <div className="relative min-h-full -m-6 bg-canvas p-6">
         <div className="rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-10 text-center">
           <p className="text-sm text-slate-500 dark:text-slate-400">
             {loading ? "Loading conversion…" : loadError || "This conversion no longer exists."}
@@ -222,8 +222,8 @@ const PolicyDraftPreview = () => {
     })
 
   return (
-    <div className="relative min-h-full -m-6 bg-slate-50 dark:bg-slate-900">
-      <div className="sticky top-0 z-30 px-6 pt-6 pb-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+    <div className="relative min-h-full -m-6 bg-canvas">
+      <div className="px-6 pt-6 pb-4 bg-canvas :border-slate-800">
         <button
           onClick={() => navigate("/conversions")}
           className="inline-flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white mb-3"
@@ -403,7 +403,7 @@ const PolicyDraftPreview = () => {
                 {section.fields.map((field) => (
                   <div
                     key={field.key}
-                    className="py-2.5 border-b border-slate-100 dark:border-slate-700/60"
+                    className="py-2.5 :border-slate-700/60"
                   >
                     <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                       {field.label}
@@ -451,7 +451,7 @@ const PolicyDraftPreview = () => {
                 { label: "Product", value: draft.optionLabel || draft.productType },
                 { label: "Quote ID", value: draft.quoteId },
               ].map((item) => (
-                <div key={item.label} className="py-2.5 border-b border-slate-100 dark:border-slate-700/60">
+                <div key={item.label} className="py-2.5 :border-slate-700/60">
                   <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
                     {item.label}
                   </p>
@@ -762,7 +762,7 @@ const PolicyDraftPreview = () => {
             <DialogTitle>{previewDoc?.label}</DialogTitle>
           </DialogHeader>
           <p className="text-xs text-slate-500 dark:text-slate-400 -mt-2">{previewDoc?.name}</p>
-          <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50 dark:bg-slate-900">
+          <div className="rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-canvas">
             {previewDoc?.data && previewDoc.type?.startsWith("image/") ? (
               <img src={previewDoc.data} alt={previewDoc.name} className="w-full max-h-[65vh] object-contain" />
             ) : previewDoc?.data && previewDoc.type === "application/pdf" ? (

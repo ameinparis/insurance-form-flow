@@ -186,7 +186,7 @@ const Settings = () => {
 
   return (
     <div className="-m-6">
-      <div className="sticky top-0 z-30 bg-card px-6 pt-6 pb-4">
+      <div className="bg-canvas px-6 pt-6 pb-4">
         <h1 className="text-3xl font-bold">Account & Settings</h1>
       </div>
       <div className="container mx-auto px-6 pb-6 space-y-6">
@@ -498,7 +498,7 @@ const Settings = () => {
                     <div className="overflow-x-auto rounded-xl border border-border">
                       <table className="w-full text-sm">
                         <thead>
-                          <tr className="bg-muted border-b border-border">
+                          <tr className="bg-muted ">
                             <th className="text-left px-4 py-3 font-semibold text-foreground whitespace-nowrap">Date and Time</th>
                             <th className="text-left px-4 py-3 font-semibold text-foreground">Actor</th>
                             <th className="text-left px-4 py-3 font-semibold text-foreground">Action</th>
