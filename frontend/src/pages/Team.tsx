@@ -26,7 +26,7 @@ import { toast } from "sonner"
 import { DeleteMemberDialog } from "@/components/team/DeleteMemberDialog"
 import { normalizeRole, roleLabel, toStoredRole } from "@/lib/permissions"
 import { useAuth } from "@/lib/authlibrary"
-import { organisationsApi, type Organisation } from "@/lib/api"
+import { organisationsApi, TEAM_API_BASE_URL, type Organisation } from "@/lib/api"
 
 interface TeamMember {
   id: string
@@ -211,7 +211,7 @@ const Team = () => {
       if (canPickOrganisation) {
         payload.organisationId = newUser.organisationId
       }
-      await axios.post("http://localhost:5002/api/users/register", payload, {
+      await axios.post(`${TEAM_API_BASE_URL}/users/register`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       })
       toast.success("Member added successfully")
@@ -244,7 +244,7 @@ const Team = () => {
       if (canPickOrganisation && editUser.organisationId) {
         payload.organisationId = editUser.organisationId
       }
-      await axios.put(`http://localhost:5002/api/users/${editingUser.id}`, payload, {
+      await axios.put(`${TEAM_API_BASE_URL}/users/${editingUser.id}`, payload, {
         headers: { Authorization: `Bearer ${token}` }
       })
       toast.success("Member updated successfully")
@@ -278,7 +278,7 @@ const Team = () => {
     setDeleteLoading(true)
     try {
       const token = localStorage.getItem("token")
-      await axios.delete(`http://localhost:5002/api/users/${deletingMember.id}`, {
+      await axios.delete(`${TEAM_API_BASE_URL}/users/${deletingMember.id}`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       toast.success("Member deleted successfully")
@@ -296,7 +296,7 @@ const Team = () => {
   const handleToggleStatus = async (member: TeamMember) => {
     try {
       const token = localStorage.getItem("token")
-      await axios.put(`http://localhost:5002/api/users/${member.id}`, {
+      await axios.put(`${TEAM_API_BASE_URL}/users/${member.id}`, {
         firstName: member.firstName,
         lastName: member.lastName,
         email: member.email,
@@ -317,7 +317,7 @@ const Team = () => {
     try {
       setLoading(true)
       const token = localStorage.getItem("token")
-      const res = await axios.get("http://localhost:5002/api/users", {
+      const res = await axios.get(`${TEAM_API_BASE_URL}/users`, {
         headers: { Authorization: `Bearer ${token}` }
       })
       const pastelColors = [

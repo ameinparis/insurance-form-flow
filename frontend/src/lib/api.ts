@@ -1,10 +1,16 @@
-export const API_ORIGIN =
-  import.meta.env.VITE_API_BASE_URL || "http://localhost:5002"
+import { resolveApiConfiguration, STAGING_API_ORIGIN } from "./apiConfig"
 
-export const API_BASE_URL = `${API_ORIGIN}/api`
+const configuration = resolveApiConfiguration(
+  typeof window !== "undefined" ? window.location.hostname : "",
+  import.meta.env.VITE_API_BASE_URL,
+)
+export const API_ORIGIN = configuration.apiOrigin
+export const API_BASE_URL = configuration.apiBaseUrl
+export const PDF_API_ORIGIN = configuration.pdfOrigin
+export const TEAM_API_BASE_URL = configuration.teamApiBaseUrl
 
 // Staging backend URL — used for Living Annuities calculator endpoints only
-export const STAGING_API_BASE_URL = "https://exclusivelife-staging-138e70a865bc.herokuapp.com"
+export const STAGING_API_BASE_URL = STAGING_API_ORIGIN
 
 const BASE_URL = API_BASE_URL
 

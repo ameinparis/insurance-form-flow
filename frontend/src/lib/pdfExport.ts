@@ -7,13 +7,13 @@ import { FuneralDisplay } from "@/components/quote-displays/FuneralDisplay";
 import { LifeDisplay } from "@/components/quote-displays/LifeDisplay";
 import { IndividualLifeDisplay } from "@/components/quote-displays/IndividualLifeDisplay";
 import { GenericDisplay } from "@/components/quote-displays/GenericDisplay";
+import { PDF_API_ORIGIN } from "@/lib/api";
 
 /**
- * PDF generation runs on a dedicated host. Every other API call in the app uses
- * VITE_API_BASE_URL (the main backend); only the PDF render/download requests
- * below are pointed at this host. Request paths are unchanged.
+ * PDF generation retains its dedicated host except in the named staging preview.
+ * The central API configuration selects the host; request paths are unchanged.
  */
-export const PDF_API_BASE_URL = "https://njs.exclusivelife.co.bw";
+export const PDF_API_BASE_URL = PDF_API_ORIGIN;
 
 const sanitizeFilename = (value: string) =>
   value

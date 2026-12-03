@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useCallback, useRef, useState } from "react"
 import { AppRole, Permissions, permissionsFor, normalizeRole, canManageFundingFor } from "./permissions"
+import { API_BASE_URL } from "./api"
 
 interface OrganisationInfo {
   _id: string
@@ -121,10 +122,8 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       setOrganisation(null)
     }
 
-    const baseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:5002"
-
     try {
-      const res = await fetch(`${baseUrl}/api/users/me`, {
+      const res = await fetch(`${API_BASE_URL}/users/me`, {
         headers: { Authorization: `Bearer ${activeToken}` },
       })
 
