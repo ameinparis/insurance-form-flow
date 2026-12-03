@@ -37,6 +37,7 @@ app.use(cors({
     "http://localhost:5173",
     "http://localhost:8080",    
     process.env.FRONTEND_ORIGIN,   // e.g. https://app.exclusivelife.co.bw
+    process.env.STAGING_FRONTEND_ORIGIN, // staging / preview origins
   ].filter(Boolean),
   credentials: true,
 }));
@@ -62,6 +63,7 @@ const io = new Server(httpServer, {
       "http://localhost:5173",
       "http://localhost:8080",
       process.env.FRONTEND_ORIGIN,
+      process.env.STAGING_FRONTEND_ORIGIN,
     ].filter(Boolean),
     credentials: true,
   },
