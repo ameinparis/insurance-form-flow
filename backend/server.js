@@ -31,13 +31,18 @@ const appUrl = (path = "") => `${getAppUrl()}${path.startsWith("/") ? path : `/$
 
 
 /* -------------------------- Core middleware -------------------------- */
+const stagingOrigins = (process.env.STAGING_FRONTEND_ORIGIN || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean)
+
 app.use(cors({
   origin: [
     "http://localhost:3000",
     "http://localhost:5173",
     "http://localhost:8080",    
     process.env.FRONTEND_ORIGIN,   // e.g. https://app.exclusivelife.co.bw
-    process.env.STAGING_FRONTEND_ORIGIN, // staging / preview origins
+    ...stagingOrigins, // staging / preview origins (comma-separated)
   ].filter(Boolean),
   credentials: true,
 }));
@@ -63,7 +68,7 @@ const io = new Server(httpServer, {
       "http://localhost:5173",
       "http://localhost:8080",
       process.env.FRONTEND_ORIGIN,
-      process.env.STAGING_FRONTEND_ORIGIN,
+      ...stagingOrigins,
     ].filter(Boolean),
     credentials: true,
   },
