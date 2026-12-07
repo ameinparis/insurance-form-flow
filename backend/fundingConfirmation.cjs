@@ -62,15 +62,22 @@ function createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Orga
       return res.status(400).json({ message: "Tick the confirmation that the client's investment funds have been received" });
     }
     const now = new Date();
-    const session = await mongoose.startSession();
+    let session;
+    try {
+      session = await mongoose.startSession();
+    } catch (e) {
+      console.error("Funding session init error:", e);
+      return res.status(503).json({ message: "Funding confirmation could not be started safely" });
+    }
     try {
       let record;
       await session.withTransaction(async () => {
-        record = await PolicyFunding.create({
+        record = await PolicyFunding.create([{
           policyId: access.policy.id, status: "confirmed",
           confirmedBy: actor.id, confirmedByName: actor.name, confirmedAt: now, revision: 1,
           history: [{ action: "CONFIRMED", status: "confirmed", actorId: actor.id, actorName: actor.name, at: now, reason: "" }],
-        }, { session });
+        }], { session });
+        record = record[0];
         const updated = await getPolicy().findOneAndUpdate(
           { id: access.policy.id, status: "APPROVED" },
           { $set: { status: "ACTIVE", activatedAt: now } },
@@ -93,7 +100,7 @@ function createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Orga
             metadata: { policyId: access.policy.id, activatedAt: now.toISOString(), fundingConfirmedAt: now.toISOString() },
             ipAddress: req?.headers?.["x-forwarded-for"] || req?.connection?.remoteAddress || "unknown",
             userAgent: req?.headers?.["user-agent"] || "unknown",
-          }], { session });
+          }], { session, ordered: true });
         }
       });
       res.status(201).json(view(record.toObject ? record.toObject() : record));
@@ -112,7 +119,7 @@ function createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Orga
 
 function registerFundingConfirmation({ app, mongoose, authenticateToken, ...deps }) {
   const PolicyFunding = getPolicyFundingModel(mongoose);
-  const { getFunding, confirmFunding } = createFundingConfirmationHandlers({ PolicyFunding, ...deps });
+  const { getFunding, confirmFunding } = createFundingConfirmationHandlers({ PolicyFunding, mongoose, ...deps });
   app.get("/api/policies/:policyId/funding", authenticateToken, getFunding);
   app.post("/api/policies/:policyId/funding/confirm", authenticateToken, confirmFunding);
   return { PolicyFunding };

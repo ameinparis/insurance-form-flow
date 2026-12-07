@@ -28,9 +28,11 @@ function setup() {
   const records = new Map(); const audits = [];
   const PolicyFunding = {
     findOne: ({ policyId }) => q(records.get(policyId) || null),
-    create: async (doc) => {
+    create: async (docs, options) => {
+      assert.ok(options && options.session, "session not set");
+      const doc = Array.isArray(docs) ? docs[0] : docs;
       if (records.has(doc.policyId)) { const e = new Error("dup"); e.code = 11000; throw e; }
-      records.set(doc.policyId, doc); return doc;
+      records.set(doc.policyId, doc); return [doc];
     },
   };
   const mongoose = { startSession: async () => ({
@@ -49,7 +51,7 @@ function setup() {
       }
     },
     endSession: async () => {},
-  }), models: { AuditLog: { create: async (docs) => { audits.push(...docs); return docs; } } } };
+  }),     models: { AuditLog: { create: async (docs, options) => { assert.ok(options && options.session && options.ordered === true, "audit session+ordered not set"); audits.push(...docs); return docs; } } } };
   const getPolicy = () => ({ findOne: (f) => q(f.status.$in.includes(policies[f.id]?.status) ? policies[f.id] : null), findOneAndUpdate: (filter, update) => { const p = policies[filter.id]; if (p && p.status === filter.status) { p.status = "ACTIVE"; p.activatedAt = update.$set.activatedAt; return p; } return null; } });
   const h = createFundingConfirmationHandlers({ PolicyFunding, mongoose, User, Organisation, requireRootOrgAccess, getPolicy, logAudit: async (a) => audits.push(a) });
   const call = async (fn, userId, body = { confirmed: true }, policyId = "POL-approved") => {
