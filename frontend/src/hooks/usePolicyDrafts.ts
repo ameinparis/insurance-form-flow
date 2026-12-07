@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useClientDirectory } from "./useClientDirectory"
 import { API_BASE_URL } from "@/lib/api"
+import { mergeDrafts, policyDraftCache } from "@/lib/policyDraftCache"
 
 export interface ReassignmentEntry {
   at: string
@@ -70,7 +71,6 @@ export interface PolicyDraft {
   annuitySelection?: AnnuitySelection
 }
 
-const STORAGE_KEY = "policy_drafts_v1"
 const EVENT = "policy-drafts-updated"
 
 const authHeaders = (): HeadersInit => {
@@ -81,22 +81,11 @@ const authHeaders = (): HeadersInit => {
   }
 }
 
-const read = (): PolicyDraft[] => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
+// Memory-first, per-user cache; localStorage is a slimmed best-effort copy.
+const read = (): PolicyDraft[] => policyDraftCache.read() as PolicyDraft[]
 
 const write = (drafts: PolicyDraft[]) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(drafts))
-  } catch {
-    /* ignore */
-  }
+  policyDraftCache.write(drafts as never)
   window.dispatchEvent(new Event(EVENT))
 }
 
@@ -145,6 +134,12 @@ const persist = (draft: PolicyDraft) => {
   // Legacy local-only drafts (pd_ ids) are never pushed to /api/conversions:
   // the shared workflow is /api/policies and the two must not be mixed.
   if (!isPolicyId(draft.id)) return Promise.resolve()
+  // A slimmed cache copy has no document data; saving it would erase the
+  // server's attachments. It must be refetched before it can be saved.
+  if ((draft as { _slim?: boolean })._slim) {
+    setSyncFailed(true)
+    return Promise.resolve()
+  }
   return enqueue(draft.id, () =>
     fetch(`${API_BASE_URL}/policies/${encodeURIComponent(draft.id)}`, {
       method: "PATCH",
@@ -210,22 +205,8 @@ const isLocalDraft = (d?: PolicyDraft | null) => {
  * put, and local records the server has never seen are pushed up.
  */
 const mergeRemote = (remote: PolicyDraft[]) => {
-  const local = read()
-  const byId = new Map<string, PolicyDraft>()
-  // Only unsent drafts belong to the browser. Submitted/shared records must
-  // come from the API so another user's stale cache can never populate a queue.
-  local.filter(isLocalDraft).forEach((d) => byId.set(d.id, d))
-  remote.forEach((d) => {
-    const existing = byId.get(d.id)
-    // Keep the local copy only when it is an in-progress draft with newer edits.
-    const keepLocal =
-      existing && isLocalDraft(existing) && isLocalDraft(d) && (existing.updatedAt || "") > (d.updatedAt || "")
-    if (!keepLocal) byId.set(d.id, d)
-  })
-  write([...byId.values()].sort((a, b) => ((a.updatedAt || "") < (b.updatedAt || "") ? 1 : -1)))
+  write(mergeDrafts(read(), remote, (d) => isLocalDraft(d as PolicyDraft)) as PolicyDraft[])
 }
-
-
 
 export const usePolicyDrafts = () => {
   const [drafts, setDrafts] = useState<PolicyDraft[]>(read)

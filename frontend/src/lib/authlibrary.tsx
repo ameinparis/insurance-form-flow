@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useMemo, useCallback, useRef, useState } from "react"
+import { clearPolicyDraftCache } from "./policyDraftCache"
 import { AppRole, Permissions, permissionsFor, normalizeRole, canManageFundingFor } from "./permissions"
 import { API_BASE_URL } from "./api"
 
@@ -71,6 +72,7 @@ const clearAuthStorage = () => {
 const clearUserSessionData = () => {
   try {
     sessionStorage.removeItem("annuity_scenarios_v1")
+    clearPolicyDraftCache()
   } catch {
     /* storage unavailable */
   }
@@ -217,6 +219,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   }) => {
     profileRequest.current += 1
     clearAuthStorage()
+    clearPolicyDraftCache()
 
     writeAuthKey("token", newToken)
     writeAuthKey("userId", newUserId)

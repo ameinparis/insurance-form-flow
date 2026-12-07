@@ -34,6 +34,7 @@ import {
   draftStatus,
   STATUS_LABEL,
   STATUS_BADGE,
+  type PolicyDraft,
 } from "@/hooks/usePolicyDrafts"
 import { POLICY_DOCUMENTS, parseDoc } from "@/components/policy/DocumentChecklist"
 import { useSocket } from "@/hooks/useSocket"
@@ -110,7 +111,13 @@ const PolicyDraftPreview = () => {
     return unsubscribe
   }, [addNotification, onNotification])
 
-  const draft = useMemo(() => drafts.find((d) => d.id === id), [drafts, id])
+  // The fetched record is a fallback when the local cache could not hold it.
+  const [fetched, setFetched] = useState<PolicyDraft | null>(null)
+  const draft = useMemo(() => {
+    const cached = drafts.find((d) => d.id === id)
+    if (cached && !(cached as { _slim?: boolean })._slim) return cached
+    return fetched && fetched.id === id ? fetched : cached
+  }, [drafts, id, fetched])
   const issuedPolicy = !!draft?.clientId && ["APPROVED", "ACTIVE"].includes(String(draft?.status).toUpperCase())
   const funding = usePolicyFunding(issuedPolicy ? draft?.id : undefined)
 
@@ -118,7 +125,7 @@ const PolicyDraftPreview = () => {
     if (!id) return
     setLoading(true)
     fetchPolicy(id)
-      .then(() => setLoadError(""))
+      .then((saved) => { setFetched(saved); setLoadError("") })
       .catch((error) => setLoadError(error instanceof Error ? error.message : "Failed to load conversion"))
       .finally(() => setLoading(false))
   }, [fetchPolicy, id])

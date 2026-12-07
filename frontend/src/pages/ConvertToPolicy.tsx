@@ -17,6 +17,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Slider } from "@/components/ui/slider"
 import { toTitleCase, formatCurrency, fetchQuoteDetails } from "@/lib/quoteUtils"
 import { usePolicyDrafts } from "@/hooks/usePolicyDrafts"
+import { canAutosave } from "@/lib/policyDraftCache"
 import { DocumentChecklist, POLICY_DOCUMENTS, parseDoc } from "@/components/policy/DocumentChecklist"
 
 import { useFeeConfig } from "@/hooks/useFeeConfig"
@@ -268,9 +269,30 @@ const ConvertToPolicy = () => {
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle")
   const [recovered, setRecovered] = useState(false)
   useEffect(() => {
-    if (draftIdRef.current || !prefill.quoteId) { setRecovered(true); return }
     const token = localStorage.getItem("token")
-    fetch(`${API_BASE_URL}/policies/by-quote/${encodeURIComponent(prefill.quoteId)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+    const headers = token ? { Authorization: `Bearer ${token}` } : {}
+    // Resuming a saved conversion: load the full server record (with its
+    // documents) before autosave may run, so a slimmed cache copy can never
+    // overwrite the server's attachments.
+    if (draftIdRef.current && String(draftIdRef.current).startsWith("POL-")) {
+      fetch(`${API_BASE_URL}/policy-records/${encodeURIComponent(draftIdRef.current)}`, { headers })
+        .then(r => r.ok ? r.json() : Promise.reject(new Error("load failed")))
+        .then(d => {
+          if (d?.form) setForm((prev: any) => ({ ...prev, ...d.form }))
+          if (!canAutosave(d?.status, false)) isEditable.current = false
+          setRecovered(true)
+        })
+        .catch(() => {
+          if ((prefill as { _slim?: boolean })._slim) {
+            isEditable.current = false
+            toast.error("Could not load this conversion's documents. Reload before editing.")
+          }
+          setRecovered(true)
+        })
+      return
+    }
+    if (draftIdRef.current || !prefill.quoteId) { setRecovered(true); return }
+    fetch(`${API_BASE_URL}/policies/by-quote/${encodeURIComponent(prefill.quoteId)}`, { headers })
       .then(r => r.ok ? r.json() : null)
       .then(d => {
         if (d?.id) {
@@ -390,6 +412,8 @@ const ConvertToPolicy = () => {
   useEffect(() => {
     if (!isEditable.current) return
     if (!recovered) return
+    const savedStatus = drafts.find((d) => d.id === draftIdRef.current)?.status
+    if (draftIdRef.current && !canAutosave(savedStatus, false)) return
     if (!form.fullName.trim()) return
     if (first.current) {
       first.current = false
@@ -1488,6 +1512,8 @@ const ConvertToPolicy = () => {
               // Cancel the pending autosave and flush the latest values through
               // the same queue, so submit always runs on one saved draft.
               clearTimeout(timer.current)
+              // Block further autosaves, then run one final save before submitting.
+              isEditable.current = false
               const saved = await persistDraft(buildPayload())
               const submitted = await submitPolicy(saved.id, {
                 id: approver.id,
@@ -1512,10 +1538,10 @@ const ConvertToPolicy = () => {
               await refresh()
               toast.success(`Submitted to ${approver.name} for approval`)
               setAssignOpen(false)
-              isEditable.current = false
               navigate("/conversions")
             } catch (e) {
               console.error("Submit for approval failed:", e)
+              isEditable.current = true
               toast.error(e instanceof Error ? e.message : "Could not submit this conversion")
               // Rethrow so the shared AssignApproverDialog keeps the modal open
               // and resets its "Submitting…" button, letting the advisor retry.
