@@ -1347,28 +1347,31 @@ const { PolicyMonthlyBatch } = require("./monthlyProcessing.cjs").registerMonthl
 });
 // Phase 4A/4B: Money Market interest and monthly batches, each with audit in one database transaction.
 const PolicyMoneyMarketBatch = require("./moneyMarketMonthly.cjs").getMoneyMarketBatchModel(mongoose);
+const PolicySalaryPayment = require("./salaryPayment.cjs").getSalaryPaymentModel(mongoose);
 const { PolicyInterestDeposit } = require("./interestDeposit.cjs").registerInterestDeposits({
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund,
   PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
+  PolicySalaryPayment,
 });
 const mmMonthlyDeps = {
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess, AuditLog,
   getPolicy: () => Policy, PolicyFunding, PolicyUnitPurchase, AssetManagerFund, FeeConfig,
   PolicyMonthlyBatch, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMoneyMarketBatch,
-  PolicyInterestDeposit: mongoose.models.PolicyInterestDeposit,
+  PolicyInterestDeposit: mongoose.models.PolicyInterestDeposit, PolicySalaryPayment,
 };
 const { persist: persistMoneyMarketBatch } = require("./moneyMarketMonthly.cjs").registerMoneyMarketMonthly(mmMonthlyDeps);
 // Bulk Money Market monthly interest upload: same calculation and per-client atomic save as individual processing.
 require("./moneyMarketBulk.cjs").registerMoneyMarketBulk({ ...mmMonthlyDeps, persist: persistMoneyMarketBatch,
   isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
 // Prudential Investment Returns (bulk upload): one transaction per client (record + ledger head + audit); monthly first on shared dates.
-const prudentialReturn = require("./prudentialReturn.cjs").registerPrudentialReturn({
-  app, mongoose, authenticateToken, AuditLog, User, Organisation, requireRootOrgAccess, getPolicy: () => Policy });
-require("./prudentialReturnBulk.cjs").registerPrudentialReturnBulk({
-  app, authenticateToken, User, Organisation, AuditLog, getPolicy: () => Policy, AssetManagerFund, PolicyFunding, PolicyUnitPurchase,
-  PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInvestmentReturn: prudentialReturn.PolicyInvestmentReturn,
-  Head: prudentialReturn.Head, Valuation: FundValuation, persist: prudentialReturn.persist, isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
+require("./salaryPayment.cjs").registerSalaryPayment({
+  app, mongoose, authenticateToken, AuditLog, User, Organisation, requireRootOrgAccess,
+  getPolicy: () => Policy, PolicySalaryPayment, PolicyUnitPurchase,
+  AssetManagerFund, PolicyFunding, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment,
+  PolicyMonthlyBatch, PolicyInterestDeposit: mongoose.models.PolicyInterestDeposit,
+  PolicyMoneyMarketBatch, Quotes, holidays: null, isValidId: (id) => mongoose.Types.ObjectId.isValid(id),
+});
 
 /** GET /api/funding/access — read-only: tells the UI whether the signed-in user may manage funding. */
 app.get("/api/funding/access", authenticateToken, async (req, res) => {
@@ -3453,6 +3456,51 @@ const policyError = (res, e, fallback = "Policy operation failed") =>
   res.status(500).json({ message: fallback, detail: e?.message });
 
 // POST /api/policies — Create policy in DRAFT status from quote
+// GET /api/policies/approvers — read-only list of eligible reviewers for policy conversion.
+// Registered before dynamic /api/policies/:id routes.
+app.get("/api/policies/approvers", authenticateToken, async (req, res) => {
+  try {
+    const authUser = await User.findById(req.user.userId).select("role organisationId").lean();
+    if (!authUser) return res.status(401).json({ message: "User not found" });
+    const requesterRole = String(authUser.role || "").toLowerCase();
+    // Authorised policy conversion users: any authenticated user with conversion access.
+    // Eligible reviewers: active Admins and Super Admins.
+    const query = { role: { $in: ["admin", "superuser"] }, isActive: { $ne: false } };
+    const users = await User.find(query).select("_id firstName lastName email role organisationId").lean();
+    // Organisation filtering: external-org users only see root-org admins/superadmins.
+    let filtered = users;
+    if (requesterRole !== "superuser" && requesterRole !== "admin") {
+      // Advisors/external users: only root organisation admins
+      const rootOrgs = await Organisation.find({ isRootOrganisation: true }).select("_id").lean();
+      const rootIds = new Set(rootOrgs.map((o) => String(o._id)));
+      filtered = users.filter((u) => !u.organisationId || rootIds.has(String(u.organisationId)));
+    }
+    const result = filtered.map((u) => ({
+      id: String(u._id),
+      name: `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email,
+      role: u.role,
+    }));
+    res.json(result);
+  } catch (e) {
+    console.error("Fetch approvers error:", e);
+    res.status(500).json({ message: "Failed to fetch approvers" });
+  }
+});
+
+// GET /api/policies/by-quote/:quoteId — find existing policy conversion for a quotation (resume draft).
+app.get("/api/policies/by-quote/:quoteId", authenticateToken, async (req, res) => {
+  try {
+    const access = await requireRootOrgAccess(req, res);
+    if (!access) return;
+    const policies = await Policy.find({ quoteId: req.params.quoteId }).lean();
+    if (policies.length === 0) return res.status(404).json({ message: "No policy for this quotation" });
+    if (policies.length > 1) return res.status(409).json({ message: "Multiple policy conversions exist for this quotation" });
+    res.json(cleanPolicy(policies[0]));
+  } catch (e) {
+    policyError(res, e, "Failed to fetch policy");
+  }
+});
+
 app.post("/api/policies", authenticateToken, async (req, res) => {
   try {
     const access = await requireRootOrgAccess(req, res);
@@ -3460,24 +3508,39 @@ app.post("/api/policies", authenticateToken, async (req, res) => {
 
     const { quoteId, productType, form, step, optionLabel, premium, clientId, annuitySelection } = req.body || {};
     const actor = await resolvedPolicyActor(req);
+    // One quotation -> one policy conversion. Resume existing draft if present.
+    if (quoteId) {
+      const existing = await Policy.find({ quoteId }).lean();
+      if (existing.length > 1) return res.status(409).json({ message: "Multiple policy conversions exist for this quotation" });
+      if (existing.length === 1) return res.status(200).json(cleanPolicy(existing[0]));
+    }
     const now = new Date();
     const id = `POL-${new Date().getFullYear()}-${Math.floor(100000 + Math.random() * 900000)}`;
-    const policy = await Policy.create({
-      id,
-      status: "DRAFT",
-      createdBy: actor.id,
-      initiatedBy: actor.id,
-      initiatedByName: actor.name,
-      initiatedAt: now,
-      quoteId: quoteId || null,
-      productType: productType || null,
-      form: form || {},
-      step: step || 0,
-      optionLabel: optionLabel || null,
-      premium: premium || null,
-      clientId: clientId || null,
-      annuitySelection: annuitySelection || null,
-    });
+    let policy;
+    try {
+      policy = await Policy.create({
+        id,
+        status: "DRAFT",
+        createdBy: actor.id,
+        initiatedBy: actor.id,
+        initiatedByName: actor.name,
+        initiatedAt: now,
+        quoteId: quoteId || null,
+        productType: productType || null,
+        form: form || {},
+        step: step || 0,
+        optionLabel: optionLabel || null,
+        premium: premium || null,
+        clientId: clientId || null,
+        annuitySelection: annuitySelection || null,
+      });
+    } catch (e) {
+      if (e?.code === 11000 && quoteId) {
+        const dup = await Policy.findOne({ quoteId }).lean();
+        if (dup) return res.status(200).json(cleanPolicy(dup));
+      }
+      throw e;
+    }
     res.status(201).json(cleanPolicy(policy.toObject()));
   } catch (e) {
     console.error("Create policy error:", e);

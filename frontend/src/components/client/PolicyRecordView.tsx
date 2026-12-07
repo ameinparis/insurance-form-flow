@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react"
+import { useState, useEffect, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
 import { ChevronRight, FileText } from "lucide-react"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
@@ -9,6 +9,7 @@ import { readSubmittedPortfolio, type ReviewRow } from "@/components/policy/poli
 import { PolicyReviewContent } from "@/components/policy/PolicyReviewContent"
 import { InvestmentFundingCard } from "@/components/client/InvestmentFundingCard"
 import { usePolicyFunding } from "@/hooks/usePolicyFunding"
+import { API_BASE_URL } from "@/lib/api"
 
 /**
  * Read-only presentation of an approved policy inside the Client context.
@@ -73,6 +74,12 @@ const opener = (open: () => void) => ({
 type Panel = { kind: "section"; title: string } | { kind: "portfolio" } | { kind: "documents" }
 
 export const PolicyRecordView = ({ policy }: { policy: ClientPolicy }) => {
+  const [salaryData, setSalaryData] = useState<any>(null)
+  useEffect(() => {
+    const token = localStorage.getItem("token")
+    fetch(`${API_BASE_URL}/policies/${policy.id}/salary-payments`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(r => r.json().catch(() => null)).then(d => d && setSalaryData(d)).catch(() => {})
+  }, [policy.id])
   const form = policy.form || {}
   const portfolio = readSubmittedPortfolio(form)
   const [panel, setPanel] = useState<Panel | null>(null)
@@ -258,6 +265,37 @@ export const PolicyRecordView = ({ policy }: { policy: ClientPolicy }) => {
             )
           })}
         </div>
+      </div>
+
+      {/* Salary payment (Living Annuity) */}
+      <div className="lg:col-span-2 rounded-2xl border border-border/60 bg-card p-5">
+        <h3 className="text-lg font-bold text-foreground mb-3">Salary Payment</h3>
+        {!salaryData ? (
+          <p className="text-sm text-muted-foreground">Loading salary details…</p>
+        ) : salaryData.status === "unavailable" ? (
+          <p className="text-sm text-muted-foreground">{salaryData.message || "Salary configuration unavailable for this policy."}</p>
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 text-sm">
+              <div><span className="text-muted-foreground">Amount:</span> <span className="font-medium">BWP {Number(salaryData.salaryAmount ?? 0).toLocaleString()}</span></div>
+              <div><span className="text-muted-foreground">Frequency:</span> <span className="font-medium">{salaryData.frequency ?? "—"}</span></div>
+              <div><span className="text-muted-foreground">Next scheduled:</span> <span className="font-medium">{salaryData.nextScheduledDate ?? "—"}</span></div>
+            </div>
+            {Array.isArray(salaryData.history) && salaryData.history.length > 0 && (
+              <div className="mt-4">
+                <h4 className="text-sm font-semibold mb-2">Payment History</h4>
+                <ul className="text-sm space-y-1">
+                  {salaryData.history.map((h: any, i: number) => (
+                    <li key={i} className="flex justify-between">
+                      <span>{h.period} — {h.paymentDate}</span>
+                      <span>BWP {Number(h.amount).toLocaleString()} ({h.status})</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <Sheet open={!!panel} onOpenChange={(open) => !open && setPanel(null)}>

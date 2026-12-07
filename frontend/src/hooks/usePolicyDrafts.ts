@@ -26,6 +26,7 @@ export type DraftStatus = "DRAFT" | "PENDING_APPROVAL" | "APPROVED" | "ACTIVE" |
 export interface AnnuitySelection {
   quoteId: string
   livingOptionId: string
+  livingFrequency: string | null
   livingDrawdownRate: number | null
   livingAnnuityAmount: number | null
   lifeGuaranteePeriod: number | null
@@ -218,7 +219,7 @@ const mergeRemote = (remote: PolicyDraft[]) => {
     const existing = byId.get(d.id)
     // Keep the local copy only when it is an in-progress draft with newer edits.
     const keepLocal =
-      existing && isLocalDraft(existing) && (existing.updatedAt || "") > (d.updatedAt || "")
+      existing && isLocalDraft(existing) && isLocalDraft(d) && (existing.updatedAt || "") > (d.updatedAt || "")
     if (!keepLocal) byId.set(d.id, d)
   })
   write([...byId.values()].sort((a, b) => ((a.updatedAt || "") < (b.updatedAt || "") ? 1 : -1)))

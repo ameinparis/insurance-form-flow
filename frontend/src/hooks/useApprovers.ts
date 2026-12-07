@@ -11,7 +11,13 @@ export interface Approver {
   roleLabel: string
 }
 
-const CACHE_KEY = "approvers:cache:v1"
+const cacheKey = () => {
+  const token = localStorage.getItem("token") || ""
+  // scope by a hash of the token (user/org) without storing the token itself
+  let h = 0
+  for (let i = 0; i < token.length; i++) h = (h * 31 + token.charCodeAt(i)) | 0
+  return `approvers:cache:v2:${h}`
+}
 const CACHE_TTL = 5 * 60 * 1000
 
 let memoryCache: { at: number; data: Approver[] } | null = null
@@ -19,7 +25,7 @@ let inFlight: Promise<Approver[]> | null = null
 
 const readSessionCache = (): Approver[] | null => {
   try {
-    const raw = sessionStorage.getItem(CACHE_KEY)
+    const raw = sessionStorage.getItem(cacheKey())
     if (!raw) return null
     const parsed = JSON.parse(raw)
     if (!parsed?.data) return null
@@ -31,24 +37,19 @@ const readSessionCache = (): Approver[] | null => {
 }
 
 const mapUsers = (users: any[]): Approver[] =>
-  (users || [])
-    .filter((u: any) => {
-      const r = normalizeRole(u.role)
-      return (r === "admin" || r === "super_admin") && u.isActive !== false
-    })
-    .map((u: any) => ({
-      id: String(u._id),
-      name: `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email,
-      email: u.email,
-      role: u.role,
-      roleLabel: roleLabel(u.role),
-    }))
+  (users || []).map((u: any) => ({
+    id: String(u.id ?? u._id),
+    name: u.name ?? (`${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email),
+    email: u.email ?? "",
+    role: u.role,
+    roleLabel: roleLabel(u.role),
+  }))
 
 const fetchApprovers = (): Promise<Approver[]> => {
   if (inFlight) return inFlight
   const token = localStorage.getItem("token")
   inFlight = axios
-    .get(`${API_BASE_URL}/users`, {
+    .get(`${API_BASE_URL}/policies/approvers`, {
       headers: { Authorization: `Bearer ${token}` },
       timeout: 15000,
     })
@@ -56,7 +57,7 @@ const fetchApprovers = (): Promise<Approver[]> => {
       const mapped = mapUsers(res.data)
       memoryCache = { at: Date.now(), data: mapped }
       try {
-        sessionStorage.setItem(CACHE_KEY, JSON.stringify(memoryCache))
+        sessionStorage.setItem(cacheKey(), JSON.stringify(memoryCache))
       } catch {
         /* ignore quota errors */
       }

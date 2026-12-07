@@ -20,6 +20,7 @@ import { usePolicyDrafts } from "@/hooks/usePolicyDrafts"
 import { DocumentChecklist, POLICY_DOCUMENTS, parseDoc } from "@/components/policy/DocumentChecklist"
 
 import { useFeeConfig } from "@/hooks/useFeeConfig"
+import { API_BASE_URL } from "@/lib/api"
 import { useFundOptions, useInvestmentManagers } from "@/hooks/useInvestmentManagers"
 import { useNotifications } from "@/hooks/useNotifications"
 import { useAuth } from "@/lib/authlibrary"
@@ -114,6 +115,7 @@ interface ConvertState {
   funeralPremium?: number | string
   isLegacy?: boolean
   quoteNumber?: string
+  annuitySelection?: { livingFrequency?: string | null } | null
 }
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
@@ -212,6 +214,9 @@ const ConvertToPolicy = () => {
   const [livingDrawdownRate, setLivingDrawdownRate] = useState<number | null>(null)
   const [livingAnnuityAmt, setLivingAnnuityAmt] = useState<number | null>(null)
   const [livingFrequency, setLivingFrequency] = useState<string | null>(null)
+  useEffect(() => {
+    if (prefill?.annuitySelection?.livingFrequency) setLivingFrequency(String(prefill.annuitySelection.livingFrequency))
+  }, [prefill])
   const [guaranteePeriods, setGuaranteePeriods] = useState<Array<{ period: number; monthlyAnnuity: number | null }>>([])
   const [selectedManagerId, setSelectedManagerId] = useState<string | null>(null)
   const [selectedFundId, setSelectedFundId] = useState<string | null>(null)
@@ -261,12 +266,30 @@ const ConvertToPolicy = () => {
   })
 
   const [saveState, setSaveState] = useState<"idle" | "saving" | "saved">("idle")
+  const [recovered, setRecovered] = useState(false)
+  useEffect(() => {
+    if (draftIdRef.current || !prefill.quoteId) { setRecovered(true); return }
+    const token = localStorage.getItem("token")
+    fetch(`${API_BASE_URL}/policies/by-quote/${encodeURIComponent(prefill.quoteId)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+      .then(r => r.ok ? r.json() : null)
+      .then(d => {
+        if (d?.id) {
+          draftIdRef.current = d.id
+          setDraftId(d.id)
+          if (d.form) setForm((prev: any) => ({ ...prev, ...d.form }))
+          if (typeof d.step === "number") setCurrentStep(d.step)
+        }
+        setRecovered(true)
+      })
+      .catch(() => setRecovered(true))
+  }, [prefill.quoteId])
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const first = useRef(true)
   // Mirror of draftId that is always current inside async callbacks, plus a
   // one-at-a-time write chain shared by autosave and submit.
   const draftIdRef = useRef<string | undefined>(prefill.draftId)
   const saveChain = useRef<Promise<unknown>>(Promise.resolve())
+  const isEditable = useRef(true)
   // Keeps the active step's inline label in view when the stepper scrolls sideways.
   const activeStepRef = useRef<HTMLDivElement | null>(null)
 
@@ -325,6 +348,7 @@ const ConvertToPolicy = () => {
     annuitySelection: livingOptionId ? {
       quoteId: prefill.quoteId || "",
       livingOptionId,
+      livingFrequency: livingFrequency ?? null,
       livingDrawdownRate: livingDrawdownRate ?? null,
       livingAnnuityAmount: livingAnnuityAmt ?? null,
       lifeGuaranteePeriod: lifeGuaranteePeriod ?? null,
@@ -363,8 +387,9 @@ const ConvertToPolicy = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [createPolicy, updatePolicy])
 
-  // Autosave the draft whenever the form or step changes
   useEffect(() => {
+    if (!isEditable.current) return
+    if (!recovered) return
     if (!form.fullName.trim()) return
     if (first.current) {
       first.current = false
@@ -384,7 +409,7 @@ const ConvertToPolicy = () => {
     }, 700)
     return () => clearTimeout(timer.current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [form, currentStep, selectedFunds, livingOptionId, livingDrawdownRate, livingAnnuityAmt, lifeGuaranteePeriod, lifeAnnuityAmount, feeConfig])
+  }, [recovered, form, currentStep, selectedFunds, livingOptionId, livingDrawdownRate, livingAnnuityAmt, lifeGuaranteePeriod, lifeAnnuityAmount, feeConfig])
 
 
   const allocations: Record<string, string> = (() => {
@@ -1487,6 +1512,7 @@ const ConvertToPolicy = () => {
               await refresh()
               toast.success(`Submitted to ${approver.name} for approval`)
               setAssignOpen(false)
+              isEditable.current = false
               navigate("/conversions")
             } catch (e) {
               console.error("Submit for approval failed:", e)

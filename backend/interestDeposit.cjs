@@ -69,7 +69,7 @@ const mmView = (b) => ({ id: str(b._id), fundId: b.fundId, sequence: b.sequence,
   unitsHeldAfter: str(b.unitsHeldAfter), authorisedBy: b.authorisedBy, confirmedAt: b.confirmedAt,
   rows: (b.rows || []).map(r => ({ type: r.type, description: r.description, movement: str(r.movement), closingBalance: str(r.closingBalance) })) });
 
-async function resolveInterestState({ policy, fundId, session, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInterestDeposit, PolicyMoneyMarketBatch, isValidId = () => true }) {
+async function resolveInterestState({ policy, fundId, session, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInterestDeposit, PolicyMoneyMarketBatch, PolicySalaryPayment, isValidId = () => true }) {
   if (!isValidId(fundId)) throw error("Invalid fund ID", 400, "INVALID_FUND");
   let selected;
   try { selected = JSON.parse(policy.form?.selectedFunds || "[]"); } catch { selected = []; }
@@ -81,6 +81,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   const query = { policyId: policy.id, fundId };
   const deposits = await read(PolicyInterestDeposit.find(query), session);
   const mmBatches = PolicyMoneyMarketBatch ? await read(PolicyMoneyMarketBatch.find(query), session) : [];
+  const salaries = PolicySalaryPayment ? await read(PolicySalaryPayment.find(query), session) : [];
   if (!isMoneyMarket(fund)) return { fund, deposits, mmBatches, eligible: false, reason: "Interest on Deposit is only available for Money Market funds" };
   if (policy.status !== "ACTIVE") return { fund, deposits, mmBatches, eligible: false, reason: "Policy must be Active before adding interest" };
   const funding = await read(PolicyFunding.findOne({ policyId: policy.id }), session);
@@ -95,6 +96,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
     ...batches.map(b => ({ date: b.valuationDate, price: str(b.newUnitPrice), balance: str(b.rows?.[2]?.closingBalance), sequence: b.sequence, ref: `batch:${b._id}` })),
     ...deposits.map(d => ({ date: d.transactionDate, price: str(d.unitPrice), balance: str(d.closingBalance), sequence: d.sequence, ref: `interest:${d._id}` })),
     ...mmBatches.map(b => ({ date: b.valuationDate, price: str(b.unitPrice), balance: str(b.rows?.[2]?.closingBalance), sequence: b.sequence, ref: `mm-monthly:${b._id}` })),
+    ...salaries.map(s => ({ date: s.paymentDate, price: str(1), balance: str(s.closingBalance || s.amount), sequence: s.sequence || 0, ref: `salary:${s._id}` })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.sequence - b.sequence);
   const prior = candidates[candidates.length - 1];
   for (const c of candidates) {
@@ -108,8 +110,9 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   const units = batches.reduce((u, b) => b.funeralUnits == null ? u : u.plus(exact(b.funeralUnits)).plus(b.adminFeeUnits == null ? 0 : exact(b.adminFeeUnits)), exact(purchase.units));
   const withInterest = deposits.reduce((u, d) => u.plus(exact(d.addedUnits)), units);
   const held = mmBatches.reduce((u, b) => u.plus(exact(b.interestUnits)).plus(exact(b.funeralUnits)).plus(exact(b.adminFeeUnits)), withInterest);
-  if (held.lt(0)) throw error("Stored units require review");
-  return { fund, deposits, mmBatches, purchase, prior, eligible: true, unitsBefore: exact(held).toFixed(),
+  const heldAfterSalary = salaries.reduce((u, s) => u.minus(exact(str(s.amount))), held);
+  if (heldAfterSalary.lt(0)) throw error("Stored units require review");
+  return { fund, deposits, mmBatches, purchase, prior, eligible: true, unitsBefore: exact(heldAfterSalary).toFixed(),
     previousClosingBalance: exact(prior.balance).toFixed(2), sequence: Math.max(...candidates.map(c => c.sequence)) + 1,
     fundingRevision: funding.revision, fundingConfirmedAt: funding.confirmedAt };
 }
