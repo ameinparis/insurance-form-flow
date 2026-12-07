@@ -359,6 +359,8 @@ const ConvertToPolicy = () => {
       ongoingAdvisoryFee: advisoryOn ? ongoingAdvisoryFeeAmount.toFixed(2) : "",
       ongoingAdvisoryFeeAmount: ongoingAdvisoryFeeAmount.toFixed(2),
       netInvestment: netInvestment.toFixed(2),
+      salaryAmount: reviewedSalary != null && Number.isFinite(reviewedSalary) ? reviewedSalary.toFixed(2) : "",
+      salaryFrequency: livingFrequency ? ((livingFrequency).toLowerCase().startsWith("annual") ? "Annual" : "Monthly") : "",
       selectedFunds: JSON.stringify(selectedFunds),
       reviewSnapshot: JSON.stringify(buildReviewSnapshot()),
       portfolioReviewSnapshot: JSON.stringify({ version: 1, sections: [buildPortfolioSnapshot()] }),
@@ -459,10 +461,8 @@ const ConvertToPolicy = () => {
     (sum, v) => sum + (Number(String(v).replace(/[^0-9.]/g, "")) || 0),
     0
   )
-  const netInvestment = (() => {
-    const purchasePremium = investment * (feeConfig.purchasePremiumPct / 100)
-    const upfront = form.upfrontCommissionEnabled === "yes" ? upfrontCommission : 0
-    const netPurchase = investment - purchasePremium - upfront
+  // The first salary deducted on the Review step; saved with the policy so later payments use this exact amount.
+  const reviewedSalary = (() => {
     const rawRate = livingDrawdownRate
     const rate = rawRate != null && Number.isFinite(Number(rawRate)) ? Number(rawRate) : null
     const isAnnual = (livingFrequency ?? "").toLowerCase().startsWith("annual")
@@ -475,7 +475,13 @@ const ConvertToPolicy = () => {
     } else {
       salary = expectedMonthly
     }
-    return netPurchase - (salary ?? 0)
+    return salary
+  })()
+  const netInvestment = (() => {
+    const purchasePremium = investment * (feeConfig.purchasePremiumPct / 100)
+    const upfront = form.upfrontCommissionEnabled === "yes" ? upfrontCommission : 0
+    const netPurchase = investment - purchasePremium - upfront
+    return netPurchase - (reviewedSalary ?? 0)
   })()
   const totalAllocatedAmount = netInvestment * (allocationTotal / 100)
   const remainingAmount = netInvestment - totalAllocatedAmount

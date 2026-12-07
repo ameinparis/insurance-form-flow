@@ -411,6 +411,9 @@ const auditLogSchema = new mongoose.Schema({
       "MONTHLY_PROCESSING_RECORDED",
       "PRUDENTIAL_INVESTMENT_RETURN_RECORDED",
       "PRUDENTIAL_INVESTMENT_RETURN_BULK_SUMMARY",
+      "INITIAL_UNITS_PURCHASED",
+      "MARKET_PRICE_ADJUSTMENT_RECORDED",
+      "SALARY_PAYMENT",
     ],
     required: true
   },
@@ -1334,7 +1337,7 @@ require("./purchasePreview.cjs").registerPurchasePreview({
 // Phase 2: immutable initial unit purchases (writes only PolicyUnitPurchase + audit log).
 const { PolicyUnitPurchase } = require("./unitPurchase.cjs").registerUnitPurchases({
   app, mongoose, authenticateToken, User, Organisation, requireRootOrgAccess,
-  getPolicy: () => Policy, PolicyFunding, AssetManagerFund, Valuation: FundValuation, logAudit,
+  getPolicy: () => Policy, PolicyFunding, AssetManagerFund, Valuation: FundValuation, logAudit, AuditLog,
 });
 // Phase 3B: immutable market price adjustments (writes only PolicyMarketAdjustment + audit log).
 require("./marketAdjustment.cjs").registerMarketAdjustments({

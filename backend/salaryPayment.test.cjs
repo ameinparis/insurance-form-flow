@@ -33,3 +33,35 @@ test("missing holiday calendar for a year is detectable", () => {
   const hols = DEFAULT_BOTSWANA_HOLIDAYS.filter(h => !h.startsWith("2028"));
   assert.equal(hols.some(h => h.startsWith("2028")), false);
 });
+const { resolveSalaryConfig, firstSalaryPeriod, nextUnpaidPeriod } = require("./salaryPayment.cjs");
+
+test("weekend check is defined: Sunday 20th rolls back to Friday 18th", () => {
+  // 2026-12-20 is a Sunday
+  assert.equal(calculateSalaryPaymentDate(2026, 12, []), "2026-12-18");
+});
+
+test("reviewed salary amount and frequency come from the saved conversion", () => {
+  const c = resolveSalaryConfig({ form: { salaryAmount: "4000.00", salaryFrequency: "Monthly" } }, null);
+  assert.deepEqual([c.amount, c.frequency, c.amountSource, c.missing], ["4000.00", "Monthly", "reviewed", []]);
+});
+
+test("legacy policy: salary recovered from saved review figures, frequency from quote", () => {
+  const c = resolveSalaryConfig({ form: { investmentAmount: "100000.00", purchasePremium: "1000.00", upfrontCommissionEnabled: "no", netInvestment: "95000.00" } },
+    { inputs: { frequency: "monthly" } });
+  assert.deepEqual([c.amount, c.frequency, c.amountSource], ["4000.00", "Monthly", "derived-from-saved-review"]);
+});
+
+test("missing configuration is never defaulted to zero or Monthly", () => {
+  const c = resolveSalaryConfig({ form: {} }, null);
+  assert.equal(c.amount, null); assert.equal(c.frequency, null);
+  assert.deepEqual(c.missing, ["amount", "frequency"]);
+});
+
+test("first salary is the calendar month after the initial purchase", () => {
+  assert.equal(firstSalaryPeriod("2026-03-31"), "2026-04");
+  assert.equal(firstSalaryPeriod("2026-12-05"), "2027-01");
+});
+
+test("next unpaid period follows paid periods in order", () => {
+  assert.equal(nextUnpaidPeriod("2026-04", new Set(["2026-04", "2026-05"])), "2026-06");
+});

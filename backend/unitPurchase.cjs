@@ -40,7 +40,7 @@ const view = (r) => ({
   authorisedBy: r.authorisedBy, confirmedAt: r.confirmedAt,
 });
 
-function createUnitPurchaseHandlers({ PolicyUnitPurchase, toDecimal = (v) => v, User, Organisation, requireRootOrgAccess, getPolicy, PolicyFunding, AssetManagerFund, Valuation, logAudit, isValidId = () => true }) {
+function createUnitPurchaseHandlers({ PolicyUnitPurchase, toDecimal = (v) => v, User, Organisation, requireRootOrgAccess, getPolicy, PolicyFunding, AssetManagerFund, Valuation, logAudit, AuditLog, withTransaction, isValidId = () => true }) {
   const { requireInvestmentPolicyAccess } = createInvestmentGuards({ User, Organisation, requireRootOrgAccess, getPolicy });
   const { requireFundingManager } = createFundingGuard({ User, Organisation });
 
@@ -69,19 +69,31 @@ function createUnitPurchaseHandlers({ PolicyUnitPurchase, toDecimal = (v) => v, 
         return res.status(409).json({ code: "PREVIEW_STALE", message: "The amount, unit price or valuation has changed since the preview. Preview again before confirming." });
       }
       const now = new Date();
-      const record = await PolicyUnitPurchase.create({
+      const doc = {
         policyId: policy.id, fundId: p.fundId, fundName: p.fundName, assetManagerName: p.assetManagerName, type: "INITIAL",
         purchaseDate: date, investmentAmount: toDecimal(p.approvedAmount), unitPrice: toDecimal(p.unitPrice),
         units: toDecimal(storedUnits(p.estimatedUnits)), closingBalance: toDecimal(p.closingBalance),
         valuationId: p.valuationId, valuationRevision: p.valuationRevision, inputHash: p.inputHash,
         authorisedBy: { id: actor.id, name: actor.name }, confirmedAt: now, history: [],
-      });
-      await logAudit({
+      };
+      const audit = {
         userId: actor.id, userName: actor.name, action: "INITIAL_UNITS_PURCHASED",
         details: `Initial unit purchase confirmed for ${p.fundName} on policy ${policy.id}`,
         metadata: { policyId: policy.id, fundId: p.fundId, purchaseDate: date, investmentAmount: p.approvedAmount, unitPrice: p.unitPrice,
-          units: storedUnits(p.estimatedUnits), closingBalance: p.closingBalance, valuationId: p.valuationId, valuationRevision: p.valuationRevision }, req,
-      });
+          units: storedUnits(p.estimatedUnits), closingBalance: p.closingBalance, valuationId: p.valuationId, valuationRevision: p.valuationRevision },
+      };
+      let record;
+      if (withTransaction && AuditLog) {
+        // Purchase and its audit commit together: an audit failure aborts the purchase.
+        await withTransaction(async (session) => {
+          [record] = await PolicyUnitPurchase.create([doc], { session });
+          await AuditLog.create([{ ...audit, ipAddress: req.headers?.["x-forwarded-for"] || req.socket?.remoteAddress || "unknown",
+            userAgent: req.headers?.["user-agent"] || "unknown" }], { session });
+        });
+      } else {
+        record = await PolicyUnitPurchase.create(doc);
+        await logAudit({ ...audit, req });
+      }
       res.status(201).json(view(record.toObject ? record.toObject() : record));
     } catch (e) {
       if (e?.code === 11000) return res.status(409).json({ code: "ALREADY_PURCHASED", message: "Initial units have already been purchased for this fund" });
@@ -95,7 +107,9 @@ function createUnitPurchaseHandlers({ PolicyUnitPurchase, toDecimal = (v) => v, 
 function registerUnitPurchases({ app, mongoose, authenticateToken, ...deps }) {
   const PolicyUnitPurchase = getUnitPurchaseModel(mongoose);
   const h = createUnitPurchaseHandlers({ PolicyUnitPurchase, ...deps,
-    toDecimal: (v) => mongoose.Types.Decimal128.fromString(String(v)), isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
+    toDecimal: (v) => mongoose.Types.Decimal128.fromString(String(v)),
+    withTransaction: async (fn) => { const session = await mongoose.startSession(); try { await session.withTransaction(() => fn(session)); } finally { session.endSession(); } },
+    isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
   app.get("/api/policies/:policyId/purchases", authenticateToken, h.listPurchases);
   app.post("/api/policies/:policyId/funds/:fundId/initial-purchase", authenticateToken, h.confirmInitialPurchase);
   return { PolicyUnitPurchase };

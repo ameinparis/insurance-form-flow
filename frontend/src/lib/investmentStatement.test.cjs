@@ -109,3 +109,12 @@ test("Investment Return row follows same-date monthly batch; its units count in 
   assert.equal(rows[rows.length - 1].units, "32.2331")
   assert.equal(m.exports.currentUnitsHeld("1000", [b], "f1", [], [r]), "1026.7331")
 })
+
+test("Money Market salary payments reduce units held once and appear as statement rows", () => {
+  const { currentUnitsHeld } = m.exports
+  const salaries = [{ fundId: "mm", paymentDate: "2026-04-20", amount: "4000.00", units: "-4000.00", unitPrice: "1.00", closingBalance: "16000.00", sequence: 1 }]
+  assert.equal(Number(currentUnitsHeld("20000", [], "mm", [], [], salaries)), 16000)
+  const rows = buildStatement([p({ fundId: "mm", units: "20000", unitPrice: "1.00", investmentAmount: "20000.00", closingBalance: "20000.00" })], "mm", [], [], [], [], salaries)
+  const row = rows.find((r) => r.type === "SALARY_PAYMENT")
+  assert.equal(row.marketValue, "-4000.00"); assert.equal(row.closingBalance, "16000.00"); assert.equal(row.units, "-4000.00")
+})

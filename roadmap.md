@@ -1,5 +1,14 @@
 # Policy approval preview parity
 
+## UAT — Initial unit purchases and salary management
+- [x] Fixed salary runtime blockers (missing weekend check, wrong policy route parameter, unregistered audit actions, missing models).
+- [x] Initial unit purchase and its audit now commit together.
+- [x] Salary configuration shown before purchase from the reviewed amount; schedule/processing after the initial Money Market purchase; Money Market only; monthly only.
+- [x] Salary payments flow into statement, units held, closing balance and later Money Market processing; real-database tests pass.
+- [ ] Staging check of Luba's policy: confirm the displayed salary matches the approved conversion (legacy amount is recovered from saved review figures and flagged).
+- [ ] Annual salary processing — waits on business rules.
+- [ ] Fund switching — not started.
+
 ## Phase 4B — Money Market monthly processing
 - [x] Confirmed latest backup-main (45f804c, admin fee unit deductions) before implementing.
 - [x] Pure reusable calculation, atomic batch + audit, central Fee Configuration rate, zero interest/explicit zero premium, shared sequence guard with interest; Prudential path untouched.

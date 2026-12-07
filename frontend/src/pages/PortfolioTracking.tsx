@@ -15,6 +15,7 @@ import { MonthlyProcessingSection } from "@/components/client/MonthlyProcessingS
 import { useMonthlyProcessing } from "@/hooks/useMonthlyProcessing"
 import { useInterestDeposits } from "@/hooks/useInterestDeposits"
 import { useInvestmentReturns } from "@/hooks/useInvestmentReturns"
+import { useSalaryPayments } from "@/hooks/useSalaryPayments"
 import { InterestDepositSection } from "@/components/client/InterestDepositSection"
 import { MoneyMarketMonthlySection } from "@/components/client/MoneyMarketMonthlySection"
 import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, latestClosingBalance, currentUnitsHeld } from "@/lib/investmentStatement"
@@ -39,6 +40,7 @@ const PortfolioTracking = () => {
   const monthly = useMonthlyProcessing(policyId)
   const interest = useInterestDeposits(policyId, fundId)
   const investmentReturns = useInvestmentReturns(policyId)
+  const salary = useSalaryPayments(policyId)
   const { permissions } = useAuth()
   const back = () => navigate(`/clients/${id}/policies/${policyId}`)
 
@@ -60,7 +62,7 @@ const PortfolioTracking = () => {
   const bought = purchases.data.find((p) => p.fundId === fundId)
   const deposits = interest.data?.records || []
   const allBatches = [...(monthly.data || []), ...(interest.data?.monthlyBatches || [])]
-  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits, investmentReturns.data)
+  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits, investmentReturns.data, salary.data?.history || [])
   const latest = latestClosingBalance(rows)
   const canManage = !!permissions?.canManageFunding
   const eligible = funding.data?.status === "confirmed" && ["APPROVED", "ACTIVE"].includes(String(policy.status).toUpperCase())
@@ -86,7 +88,7 @@ const PortfolioTracking = () => {
           <Item label="Initial Purchase Date" value={bought ? formatDate(bought.purchaseDate) : null} />
           <Item label="Initial Unit Price" value={bought ? formatPrice(bought.unitPrice) : null} />
           <Item label="Initial Units Purchased" value={bought ? formatUnits(bought.units) : null} />
-          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits, investmentReturns.data)) : null} />
+          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits, investmentReturns.data, salary.data?.history || [])) : null} />
           <Item label="Latest Closing Balance" value={interest.error ? "Unavailable — retry loading" : latest ? formatMoney(latest) : null} />
         </div>
       </div>
