@@ -1,0 +1,1 @@
+- policyDraftCache.ts: conversions cache is memory-first and per-user (cleared on login/logout); localStorage keeps only slimmed _slim copies that never build save payloads, so storage quota can't show stale status or erase attachments.
