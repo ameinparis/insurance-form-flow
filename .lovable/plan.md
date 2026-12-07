@@ -29,3 +29,11 @@ No changes to the backend, database, permissions, design, salary or investment f
 
 - Add unit tests: a cache write that hits the quota still updates the in-memory list, and pipeline `PENDING_APPROVAL` replaces a stale local draft.
 - On staging, with a large attached document: the Advisor sees "Pending Review" with the assigned Admin, the Admin sees the conversion in Pending/Assigned to Me, View Policy opens from the notification, and no 400 errors appear in the network log after submitting.
+
+## Approved safeguards
+
+- **Documents are never lost.** Slimming applies only to the localStorage copy. The in-memory list and every API payload keep the full document data. The wizard and the preview build their save payloads from the live form state, never from a slimmed cache entry. When the only available copy of a record is a slimmed one, it is marked `_slim`, and that record is never used to build a save until it has been fetched again from the server. Resume always fetches the server record before the form is filled.
+- **Per-user isolation.** The cache key and the in-memory list are scoped to the signed-in user ID (`policy_drafts_v1:<userId>`). They are cleared on logout and whenever the stored user or token changes. Existing unscoped caches are removed.
+- **Submit sequence.** Cancel the autosave timer, block new autosaves, run one final save through the existing queue, then submit. If submit fails, re-enable autosave. While submitting, the record is treated as read-only.
+- **Branch.** Work only on `checkpoint-salary-approval`, test against staging and commit locally. No push and no production deployment.
+- **Regression tests:** quota failure, stale-draft replacement, per-user isolation and clearing on logout, a slimmed cache never reaching a save payload, and no autosave request after submit starts.
