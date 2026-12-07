@@ -37,3 +37,15 @@ Scope: read-only investigation at commit 8cbf84e (checkpoint-salary-approval). N
 ## Technical details
 - Files: `backend/salaryPayment.cjs`, `backend/unitPurchase.cjs`, `backend/server.js` (AuditLog enum only), `frontend/src/components/client/PolicyRecordView.tsx`, possibly `frontend/src/pages/ConvertToPolicy.tsx` (step 7 only), new integration test using `mongodb-memory-server` (dev dependency).
 - Untouched: calculations, approvals, funding, allocations, Prudential and Money Market monthly logic, permissions, fund switching.
+
+## Approved safeguards (added)
+- Investment calculations and financial business rules stay unchanged.
+- Salary amount equals the exact amount reviewed and approved during conversion (step 7 persists the Review-step figure; existing policies are flagged, never rewritten).
+- First recurring monthly salary falls in the calendar month after the initial Money Market unit purchase; the initial salary already inside Net Investment Amount is never deducted again.
+- Monthly payments on the 20th or preceding working day, only from the Money Market Fund; any other fund is rejected.
+- Annual salary processing stays disabled (display only, "business rules pending"), including the current annual GET branch.
+- Salary balance and closing balance switch to the same decimal arithmetic used by the other Money Market writers.
+- Salary payments appear as statement rows, reduce Money Market units/closing balance (units = −amount at BWP 1.00), advance the shared ledger head, and are included as prior transactions in later interest and monthly processing; verified by integration tests.
+- No automatic changes to existing policies or historical transactions.
+- If the in-memory MongoDB integration tests cannot run here, exact local commands are provided in the report.
+- Work only on checkpoint-salary-approval; roadmap.md tracks the open items. No deployment, redesign or fund switching.
