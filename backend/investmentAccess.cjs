@@ -31,7 +31,8 @@ function createInvestmentGuards({ User, Organisation, requireRootOrgAccess, getP
       if (typeof policyId !== "string" || !policyId.trim()) {
         res.status(400).json({ message: "Policy ID required" }); return null;
       }
-      const policy = await getPolicy().findOne({ id: policyId, status: { $in: ["APPROVED", "ACTIVE"] } }).lean();
+      // Uploaded document contents are never needed by investment endpoints; skipping them keeps every guarded request light.
+      const policy = await getPolicy().findOne({ id: policyId, status: { $in: ["APPROVED", "ACTIVE"] } }, { "form.documents": 0 }).lean();
       if (!policy?.clientId) { res.status(404).json({ message: "Client policy not found" }); return null; }
       const org = user.organisationId
         ? await Organisation.findById(user.organisationId).select("isRootOrganisation").lean() : null;

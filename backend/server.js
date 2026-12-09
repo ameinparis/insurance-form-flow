@@ -1369,6 +1369,12 @@ const { persist: persistMoneyMarketBatch } = require("./moneyMarketMonthly.cjs")
 require("./moneyMarketBulk.cjs").registerMoneyMarketBulk({ ...mmMonthlyDeps, persist: persistMoneyMarketBatch,
   isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
 // Prudential Investment Returns (bulk upload): one transaction per client (record + ledger head + audit); monthly first on shared dates.
+const prudentialReturn = require("./prudentialReturn.cjs").registerPrudentialReturn({
+  app, mongoose, authenticateToken, AuditLog, User, Organisation, requireRootOrgAccess, getPolicy: () => Policy });
+require("./prudentialReturnBulk.cjs").registerPrudentialReturnBulk({
+  app, authenticateToken, User, Organisation, AuditLog, getPolicy: () => Policy, AssetManagerFund, PolicyFunding, PolicyUnitPurchase,
+  PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInvestmentReturn: prudentialReturn.PolicyInvestmentReturn,
+  Head: prudentialReturn.Head, Valuation: FundValuation, persist: prudentialReturn.persist, isValidId: (id) => mongoose.Types.ObjectId.isValid(id) });
 require("./salaryPayment.cjs").registerSalaryPayment({
   app, mongoose, authenticateToken, AuditLog, User, Organisation, requireRootOrgAccess,
   getPolicy: () => Policy, PolicySalaryPayment, PolicyUnitPurchase,

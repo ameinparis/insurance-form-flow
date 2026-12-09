@@ -65,3 +65,15 @@ test("first salary is the calendar month after the initial purchase", () => {
 test("next unpaid period follows paid periods in order", () => {
   assert.equal(nextUnpaidPeriod("2026-04", new Set(["2026-04", "2026-05"])), "2026-06");
 });
+
+const { isSalaryDue, todayInBotswana } = require("./salaryPayment.cjs");
+test("salary is not due before its scheduled payment date (Jan 2027 salary on 9 Dec 2026)", () => {
+  assert.equal(isSalaryDue("2027-01-20", "2026-12-09"), false);
+  assert.equal(isSalaryDue("2027-01-20", "2027-01-20"), true);
+  assert.equal(isSalaryDue("2027-01-20", "2027-01-21"), true);
+  assert.equal(isSalaryDue(undefined, "2027-01-21"), false);
+});
+test("today uses the Botswana calendar date (UTC+2)", () => {
+  assert.equal(todayInBotswana(new Date("2026-12-09T21:59:00Z")), "2026-12-09");
+  assert.equal(todayInBotswana(new Date("2026-12-09T22:00:00Z")), "2026-12-10");
+});

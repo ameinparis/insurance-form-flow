@@ -14,11 +14,12 @@ const auth = () => ({ Authorization: `Bearer ${localStorage.getItem("token") || 
 /** Recorded initial purchases for a policy. Authority and calculations are server-side only. */
 export function useUnitPurchases(policyId: string) {
   const [data, setData] = useState<UnitPurchase[]>([])
+  const [loading, setLoading] = useState(!!policyId)
   const refresh = useCallback(async () => {
     try {
       const res = await fetch(`${API_BASE_URL}/policies/${encodeURIComponent(policyId)}/purchases`, { headers: auth() })
       if (res.ok) setData(await res.json())
-    } catch { /* leave previous */ }
+    } catch { /* leave previous */ } finally { setLoading(false) }
   }, [policyId])
   useEffect(() => { refresh() }, [refresh])
   const confirm = async (fundId: string, input: ConfirmPurchaseInput) => {
@@ -29,5 +30,5 @@ export function useUnitPurchases(policyId: string) {
     await refresh()
     return body as UnitPurchase
   }
-  return { data, refresh, confirm }
+  return { data, loading, refresh, confirm }
 }

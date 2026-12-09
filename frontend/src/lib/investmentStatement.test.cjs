@@ -118,3 +118,19 @@ test("Money Market salary payments reduce units held once and appear as statemen
   const row = rows.find((r) => r.type === "SALARY_PAYMENT")
   assert.equal(row.marketValue, "-4000.00"); assert.equal(row.closingBalance, "16000.00"); assert.equal(row.units, "-4000.00")
 })
+
+test("salary payment appears in the statement and the last balance reconciles with the fund balance", () => {
+  const purchase = p({ purchaseDate: "2026-11-30", investmentAmount: "175200.00", unitPrice: "1", units: "175200", closingBalance: "175200.00" })
+  const salary = { fundId: "f1", paymentDate: "2027-01-20", amount: "4000.00", units: "-4000", unitPrice: "1", closingBalance: "171200.00", sequence: 1 }
+  const rows = buildStatement([purchase], "f1", [], [], [], [], [salary])
+  assert.deepEqual(rows.map(r => r.type), ["INITIAL_PURCHASE", "SALARY_PAYMENT"])
+  assert.equal(rows[1].marketValue, "-4000.00")
+  assert.equal(rows[rows.length - 1].closingBalance, "171200.00")
+})
+test("same-date movements follow their stored ledger sequence", () => {
+  const purchase = p({ purchaseDate: "2026-11-30", closingBalance: "100.00" })
+  const dep = { fundId: "f1", transactionDate: "2026-12-20", interestAmount: "5.00", unitPrice: "1", addedUnits: "5", closingBalance: "105.00", sequence: 1 }
+  const sal = { fundId: "f1", paymentDate: "2026-12-20", amount: "10.00", units: "-10", unitPrice: "1", closingBalance: "95.00", sequence: 2 }
+  const rows = buildStatement([purchase], "f1", [], [], [dep], [], [sal])
+  assert.deepEqual(rows.map(r => r.closingBalance), ["100.00", "105.00", "95.00"])
+})

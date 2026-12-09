@@ -43,7 +43,10 @@ export const SalaryPaymentCard = ({ policyId, policyStatus }: { policyId: string
             <p className="mt-3 text-xs text-muted-foreground">Amount taken from the saved review figures of this conversion; please verify against the approved conversion.</p>
           )}
           {schedule?.status !== "scheduled" && schedule?.message && <p className="mt-3 text-sm text-muted-foreground">{schedule.message}</p>}
-          {canProcess && (
+          {canProcess && schedule?.due === false && (
+            <p className="mt-3 text-sm text-muted-foreground">Next payment due {formatDate(schedule.nextScheduledDate!)}. It can be processed on or after that date.</p>
+          )}
+          {canProcess && schedule?.due !== false && (
             <div className="mt-4 space-y-2">
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)} />

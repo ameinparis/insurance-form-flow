@@ -36,26 +36,28 @@ export function buildStatement(purchases: StoredPurchase[], fundId: string | und
   const rows: StatementEntry[] = [
     ...deposits.filter(d => d.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map(d => ({ type: "INTEREST_ON_DEPOSIT" as const,
       date: d.transactionDate, description: STATEMENT_DESCRIPTIONS.INTEREST_ON_DEPOSIT, units: d.addedUnits,
-      unitPrice: d.unitPrice, marketValue: d.interestAmount, closingBalance: d.closingBalance })),
+      unitPrice: d.unitPrice, marketValue: d.interestAmount, closingBalance: d.closingBalance, seq: d.sequence })),
     ...salaries.filter(s => s.fundId === fundId).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).map(s => ({ type: "SALARY_PAYMENT" as const,
       date: s.paymentDate, description: STATEMENT_DESCRIPTIONS.SALARY_PAYMENT, units: s.units ?? null,
-      unitPrice: s.unitPrice ?? null, marketValue: `-${s.amount}`, closingBalance: s.closingBalance ?? "" })),
+      unitPrice: s.unitPrice ?? null, marketValue: `-${s.amount}`, closingBalance: s.closingBalance ?? "", seq: s.sequence })),
     ...purchases.filter((p) => p.fundId === fundId).map((p) => ({ type: "INITIAL_PURCHASE" as const, date: p.purchaseDate, description: STATEMENT_DESCRIPTIONS.INITIAL_PURCHASE,
-      units: p.units, unitPrice: p.unitPrice, marketValue: p.investmentAmount, closingBalance: p.closingBalance })),
+      units: p.units, unitPrice: p.unitPrice, marketValue: p.investmentAmount, closingBalance: p.closingBalance, seq: 0 })),
     ...adjustments.filter((a) => a.fundId === fundId).map((a) => ({ type: "MARKET_PRICE_ADJUSTMENT" as const, date: a.valuationDate,
       description: STATEMENT_DESCRIPTIONS.MARKET_PRICE_ADJUSTMENT, units: null, unitPrice: batchRowUnitPrice(a, "MARKET_ADJUSTMENT"), marketValue: a.adjustment, closingBalance: a.newClosingBalance })),
     // Each monthly batch expands into its stored rows, in stored order (expense units not yet calculated).
     ...batches.filter((b) => b.fundId === fundId).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).flatMap((b) => b.rows.map((r) => {
       const type = BATCH_TYPES[r.type] || "OTHER"
-      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "MONTHLY_INTEREST" && b.interestUnits ? b.interestUnits : r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance }
+      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "MONTHLY_INTEREST" && b.interestUnits ? b.interestUnits : r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance, seq: b.sequence }
     })),
     // Investment Returns follow monthly processing on a shared date (listed after batches; the sort keeps that order).
     ...returns.filter((r) => r.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map((r) => ({ type: "INVESTMENT_RETURN" as const, date: r.valuationDate,
       description: STATEMENT_DESCRIPTIONS.INVESTMENT_RETURN, units: r.unitsAcquired, unitPrice: r.unitPrice, marketValue: r.investmentReturn, closingBalance: r.closingBalance })),
-  ]
+  ] as (StatementEntry & { seq?: number })[]
+  // Chronological: date, then stored ledger sequence (when both rows have one), then listing order.
   return rows.map((e, i) => ({ e, i }))
-    .sort((a, b) => (a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1 : a.i - b.i))
-    .map(({ e }) => e)
+    .sort((a, b) => (a.e.date < b.e.date ? -1 : a.e.date > b.e.date ? 1
+      : a.e.seq != null && b.e.seq != null && a.e.seq !== b.e.seq ? a.e.seq - b.e.seq : a.i - b.i))
+    .map(({ e: { seq: _seq, ...e } }) => e as StatementEntry)
 }
 
 /** Latest stored closing balance (last row), never recomputed. */

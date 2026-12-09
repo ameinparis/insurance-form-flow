@@ -6,7 +6,7 @@ export interface SalaryConfig {
   amount: string | null; frequency: "Monthly" | "Annual" | null; amountSource: string | null; missing: string[]
   sourceFund: { id: string; name: string } | null
 }
-export interface SalarySchedule { status: string; message?: string; firstPeriod?: string; nextPeriod?: string; nextScheduledDate?: string }
+export interface SalarySchedule { status: string; message?: string; firstPeriod?: string; nextPeriod?: string; nextScheduledDate?: string; today?: string; due?: boolean }
 export interface SalaryPaymentRecord extends StoredSalaryPayment { id: string; period: string; status: string }
 export interface SalaryState { config: SalaryConfig; schedule: SalarySchedule; history: SalaryPaymentRecord[] }
 

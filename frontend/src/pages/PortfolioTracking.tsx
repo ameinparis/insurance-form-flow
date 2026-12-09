@@ -53,7 +53,7 @@ const PortfolioTracking = () => {
     return { name: String(selected.name || ""), manager: String(selected.assetManagerName || row?.detail || ""), ...(row ? splitFundRow(row.value) : { percent: "", amount: "" }) }
   }, [policy, fundId])
 
-  if (loading) return <div className={card}><p className="text-sm text-muted-foreground">Loading…</p></div>
+  if (loading || funding.loading || purchases.loading) return <div className={card}><p className="text-sm text-muted-foreground">Loading…</p></div>
   if (!client || !policy || !fund) return <div className={card}>
     <p className="text-sm text-muted-foreground">This fund is not part of an approved policy you can view.</p>
     <Button variant="outline" className="mt-4 rounded-full" onClick={back}><ArrowLeft className="h-4 w-4" /> Back to Client Policy</Button>
@@ -100,7 +100,7 @@ const PortfolioTracking = () => {
       {bought && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
       {interest.error && <p role="alert" className="text-sm text-destructive">{interest.error}</p>}
       {interest.data?.fundType === "Money Market" && !interest.data.canAddInterest && interest.data.reason && <p className="text-sm text-muted-foreground">{interest.data.reason}</p>}
-      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} returns={investmentReturns.data} /></div>}
+      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} returns={investmentReturns.data} salaries={salary.data?.history || []} /></div>}
     </div>
   )
 }

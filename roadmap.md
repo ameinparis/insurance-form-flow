@@ -1,5 +1,17 @@
 # Policy approval preview parity
 
+## UAT — Staging fixes (Dec 2026)
+- Staging check of the UAT fixes (salary in statement, no investment-returns 404, faster Portfolio Tracking, salary due-date block).
+- Decide reconciliation of Luba's early January 2027 salary (it blocks December month-end processing); recommended: audited salary reversal record.
+
+### Agreed future enhancements (not started)
+- Automatic recurring salary deductions, with separate bank payment reconciliation.
+- Automatic Money Market pricing at BWP 1.00.
+- Centralised unit price processing with eligible policy selection and exclusions.
+- Fund-level Excel uploads for client-specific monthly interest and investment returns (enhancing the existing uploads).
+- Individual policy processing retained for exceptions.
+- Downloadable client investment statements.
+
 ## UAT — Initial unit purchases and salary management
 - [x] Fixed salary runtime blockers (missing weekend check, wrong policy route parameter, unregistered audit actions, missing models).
 - [x] Initial unit purchase and its audit now commit together.

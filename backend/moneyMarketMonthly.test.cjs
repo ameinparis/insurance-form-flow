@@ -77,3 +77,16 @@ test("Prudential monthly processing still rejects Money Market funds", async () 
     PolicyUnitPurchase: s.deps.PolicyUnitPurchase, PolicyMonthlyBatch: s.deps.PolicyMonthlyBatch, AssetManagerFund: s.deps.AssetManagerFund });
   assert.equal(r.error.code, "MONEY_MARKET_INTEREST_ONLY");
 });
+
+test("Luba split: Money Market premium is 20 x 30% = 6, fee on CB1 (after interest, before premium)", () => {
+  const r = moneyMarketMonthlyCalculation({ previousClosingBalance: "171200.00", unitsBefore: "171200", interestAmount: "800.00", funeralPremium: "20", allocationPercent: "30", adminFeePercent: "0.0833" });
+  assert.equal(r.closingBalance1, "172000.00");
+  assert.equal(r.funeralPremium, "-6.00");
+  assert.equal(r.administrationFee, "-143.28"); // 172,000 x 0.0833% = 143.276 -> 143.28
+  assert.equal(r.closingBalance3, "171850.72");
+});
+test("Prudential share of the same premium is 20 x 70% = 14", () => {
+  const { monthlyCalculation } = require("./monthlyProcessing.cjs");
+  const r = monthlyCalculation({ unitsHeld: "1000", previousUnitPrice: "3", newUnitPrice: "3", previousClosingBalance: "3000.00", funeralPremium: "20", allocationPercent: "70", adminFeePercent: "0.0833" });
+  assert.equal(r.funeralPremium, "-14.00");
+});

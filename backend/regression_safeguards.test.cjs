@@ -125,3 +125,9 @@ async function run() {
 }
 
 run();
+
+test("server registers the Prudential investment-returns routes (read list + bulk upload)", () => {
+  const src = require("node:fs").readFileSync(require("node:path").join(__dirname, "server.js"), "utf8");
+  assert.match(src, /registerPrudentialReturn\(\{/);
+  assert.match(src, /registerPrudentialReturnBulk\(\{/);
+});

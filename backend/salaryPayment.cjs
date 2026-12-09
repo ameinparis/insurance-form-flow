@@ -18,6 +18,10 @@ const fmtDate = (d) => d.toISOString().slice(0, 10)
 const isWeekend = (d) => d.getUTCDay() === 0 || d.getUTCDay() === 6
 const str = (v) => (v == null ? null : String(v))
 const MONEY = /^\d+(\.\d{1,2})?$/
+/** Today's calendar date in Botswana (UTC+2, no DST) as yyyy-MM-dd. */
+const todayInBotswana = (now = new Date()) => new Date(now.getTime() + 2 * 3600 * 1000).toISOString().slice(0, 10)
+/** A salary may be processed only on or after its scheduled payment date. */
+const isSalaryDue = (scheduledDate, today) => !!scheduledDate && String(scheduledDate) <= String(today)
 
 /** 20th of the month, or the preceding working day (weekends and supplied public holidays). */
 function calculateSalaryPaymentDate(year, month, holidays = DEFAULT_BOTSWANA_HOLIDAYS) {
@@ -145,13 +149,13 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
     return null
   }
 
-  const buildSchedule = async (policy, config, mm) => {
+  const buildSchedule = async (policy, config, mm, historyRows) => {
     if (config.frequency === 'Annual') return { status: 'pending-rules', message: 'Annual salary processing is not yet available; business rules are pending confirmation.' }
     if (config.missing.length) return { status: 'not-configured', message: 'Salary configuration is incomplete for this policy.' }
     if (!mm) return { status: 'no-money-market', message: 'Salary is paid only from the Money Market Fund, which is not part of this policy.' }
     const purchase = await PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: mm.id, type: 'INITIAL' }).lean()
     if (!purchase?.purchaseDate) return { status: 'awaiting-purchase', message: 'The first salary is scheduled after the initial Money Market unit purchase.' }
-    const history = await Model.find({ policyId: policy.id }).sort({ period: 1 }).lean()
+    const history = historyRows || await Model.find({ policyId: policy.id }).sort({ period: 1 }).lean()
     const first = firstSalaryPeriod(purchase.purchaseDate)
     const period = nextUnpaidPeriod(first, new Set(history.map((h) => h.period)))
     const year = period.slice(0, 4)
@@ -165,8 +169,10 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
       const policy = access.policy
       const config = resolveSalaryConfig(policy, await loadQuote(policy))
       const mm = await findMoneyMarketFund(policy)
-      const schedule = await buildSchedule(policy, config, mm)
-      const history = (await Model.find({ policyId: policy.id }).sort({ period: 1 }).lean()).map(view)
+      const rows = await Model.find({ policyId: policy.id }).sort({ period: 1 }).lean()
+      const schedule = await buildSchedule(policy, config, mm, rows)
+      if (schedule.status === 'scheduled') { schedule.today = todayInBotswana(); schedule.due = isSalaryDue(schedule.nextScheduledDate, schedule.today) }
+      const history = rows.map(view)
       res.json({ status: 'available', config: { ...config, sourceFund: mm }, schedule, history,
         // Backwards-compatible fields; null when not configured (never defaulted).
         salaryAmount: config.amount, frequency: config.frequency, nextScheduledDate: schedule.nextScheduledDate || null })
@@ -195,6 +201,7 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
       if (schedule.status !== 'scheduled') throw fail(409, 'NOT_SCHEDULED', schedule.message)
       if (period !== schedule.nextPeriod) throw fail(409, 'OUT_OF_ORDER', `The next payable salary period is ${schedule.nextPeriod}`)
       const paymentDate = schedule.nextScheduledDate
+      if (!isSalaryDue(paymentDate, todayInBotswana())) throw fail(409, 'NOT_YET_DUE', `The ${period} salary is not due until ${paymentDate}`)
 
       session = await mongoose.startSession()
       let saved
@@ -236,4 +243,4 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
   })
 }
 
-module.exports = { calculateSalaryPaymentDate, getSalaryPaymentModel, registerSalaryPayment, resolveSalaryConfig, firstSalaryPeriod, nextUnpaidPeriod, normaliseFrequency, DEFAULT_BOTSWANA_HOLIDAYS }
+module.exports = { todayInBotswana, isSalaryDue, calculateSalaryPaymentDate, getSalaryPaymentModel, registerSalaryPayment, resolveSalaryConfig, firstSalaryPeriod, nextUnpaidPeriod, normaliseFrequency, DEFAULT_BOTSWANA_HOLIDAYS }
