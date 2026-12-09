@@ -18,8 +18,14 @@ Note: the sandbox is on a platform edit branch; `checkpoint-salary-approval` is 
 4. Salary POST: reject when scheduled payment date > today (Africa/Gaborone date), code `NOT_YET_DUE`; frontend disables the button with "Next payment due <date>". Test included.
 5. Add `loading` to purchases/interest/salary/returns hooks; Portfolio Tracking shows one skeleton until funding and purchase status are known.
 
+6. Real bottlenecks: measure each Portfolio Tracking/Policy Details request against staging timings; remove duplicate fetches (client + policies loaded per card), collapse the salary GET's double history query, add indexes only where a query is unindexed (policyId/fundId on salary and returns), and cache fund lookups per request. Report before/after timings.
+7. Statement reconciliation: every persisted movement (purchase, adjustments, monthly batches, interest, returns, salaries) in chronological order with sequence tie-break; test that the final running balance equals the fund's closing balance.
+8. Salary date validation on frontend and backend (step 4).
+9. Tests: full backend + frontend suites and the real-database integration tests (mongodb-memory-server replica set); commands provided if any cannot run here.
+10. roadmap.md (future, not implemented): automatic recurring salary deductions with separate bank payment reconciliation; automatic Money Market pricing at BWP 1.00; centralised unit price processing with eligible policy selection and exclusions; fund-level Excel uploads for client-specific monthly interest and investment returns; individual policy processing retained for exceptions; downloadable client investment statements.
+
 ## Staging test transaction (no record changed now)
-Proposed: leave the January 2027 record untouched for now. Options for your choice later: (a) keep it, since it will become valid on 20 Jan 2027 — later monthly processing will already reflect it; or (b) add an audited reversal record (reason required, history preserved), never a delete. Recommendation: (a) for staging only, since a reversal workflow does not exist yet.
+Leave the January 2027 record untouched. Investigate whether its ledger-head sequence/date (20 Jan 2027) blocks December month-end processing through the out-of-order guard, and report the result. Options for your choice later: (a) keep it, since it will become valid on 20 Jan 2027 — later monthly processing will already reflect it; or (b) add an audited reversal record (reason required, history preserved), never a delete. Recommendation: (a) for staging only, since a reversal workflow does not exist yet.
 
 ## Out of scope
 Automation, fund switching, redesign, changes to calculations or existing records.
