@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import { ChevronRight, FileText } from "lucide-react"
+import { ArrowRightLeft, ChevronRight, FileText } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { useAuth } from "@/lib/authlibrary"
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet"
 import { Badge } from "@/components/ui/badge"
 import { POLICY_DOCUMENTS } from "@/components/policy/DocumentChecklist"
@@ -80,6 +82,9 @@ export const PolicyRecordView = ({ policy }: { policy: ClientPolicy }) => {
   const funding = usePolicyFunding(policy.id)
   const navigate = useNavigate()
   const { id: routeClientId } = useParams()
+  const { permissions } = useAuth()
+  // Shown to funding managers on Active policies; the server re-checks every eligibility rule.
+  const canSwitch = !!permissions?.canManageFunding && String(policy.status).toUpperCase() === "ACTIVE"
   const openFund = (row: ReviewRow) => {
     const fid = fundIdFor(row)
     if (fid) navigate(`/clients/${routeClientId || policy.clientId}/policies/${policy.id}/funds/${fid}`)
@@ -193,6 +198,9 @@ export const PolicyRecordView = ({ policy }: { policy: ClientPolicy }) => {
           <h3 className="text-xl font-bold text-foreground">Investment Portfolio</h3>
           <div className="flex items-center gap-3">
             {portfolio?.badge && <Badge variant="secondary">{portfolio.badge}</Badge>}
+            {canSwitch && <Button size="sm" className="rounded-full" data-switch-funds
+              onClick={(e) => { e.stopPropagation(); navigate(`/clients/${routeClientId || policy.clientId}/policies/${policy.id}/switch`) }}
+              onKeyDown={(e) => e.stopPropagation()}><ArrowRightLeft className="h-4 w-4" /> Switch Funds</Button>}
             <ViewHint />
           </div>
         </div>

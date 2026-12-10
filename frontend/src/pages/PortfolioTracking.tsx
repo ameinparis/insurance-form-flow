@@ -16,6 +16,7 @@ import { useMonthlyProcessing } from "@/hooks/useMonthlyProcessing"
 import { useInterestDeposits } from "@/hooks/useInterestDeposits"
 import { useInvestmentReturns } from "@/hooks/useInvestmentReturns"
 import { useSalaryPayments } from "@/hooks/useSalaryPayments"
+import { useFundSwitches } from "@/hooks/useFundSwitches"
 import { InterestDepositSection } from "@/components/client/InterestDepositSection"
 import { MoneyMarketMonthlySection } from "@/components/client/MoneyMarketMonthlySection"
 import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, latestClosingBalance, currentUnitsHeld } from "@/lib/investmentStatement"
@@ -41,6 +42,7 @@ const PortfolioTracking = () => {
   const interest = useInterestDeposits(policyId, fundId)
   const investmentReturns = useInvestmentReturns(policyId)
   const salary = useSalaryPayments(policyId)
+  const switches = useFundSwitches(policyId)
   const { permissions } = useAuth()
   const back = () => navigate(`/clients/${id}/policies/${policyId}`)
 
@@ -48,12 +50,16 @@ const PortfolioTracking = () => {
     const form = policy?.form || {}
     let selected: any
     try { selected = (JSON.parse(String(form.selectedFunds || "[]")) as any[]).find((f) => String(f?.id) === fundId) } catch { selected = undefined }
-    if (!selected) return null
+    if (!selected) {
+      // A fund opened by a fund switch is not in the approved selection: no approved allocation.
+      const opened = switches.data?.held.find((h) => h.id === fundId && h.position?.openedBySwitch)
+      return opened ? { name: opened.name, manager: opened.assetManagerName, percent: "Not in approved allocation (opened by switch)", amount: "" } : null
+    }
     const row = readSubmittedPortfolio(form)?.rows?.find((r) => r.name === selected.name && (r.detail || "") === (selected.assetManagerName || ""))
     return { name: String(selected.name || ""), manager: String(selected.assetManagerName || row?.detail || ""), ...(row ? splitFundRow(row.value) : { percent: "", amount: "" }) }
-  }, [policy, fundId])
+  }, [policy, fundId, switches.data])
 
-  if (loading || funding.loading || purchases.loading) return <div className={card}><p className="text-sm text-muted-foreground">Loading…</p></div>
+  if (loading || funding.loading || purchases.loading || switches.loading) return <div className={card}><p className="text-sm text-muted-foreground">Loading…</p></div>
   if (!client || !policy || !fund) return <div className={card}>
     <p className="text-sm text-muted-foreground">This fund is not part of an approved policy you can view.</p>
     <Button variant="outline" className="mt-4 rounded-full" onClick={back}><ArrowLeft className="h-4 w-4" /> Back to Client Policy</Button>
@@ -62,7 +68,10 @@ const PortfolioTracking = () => {
   const bought = purchases.data.find((p) => p.fundId === fundId)
   const deposits = interest.data?.records || []
   const allBatches = [...(monthly.data || []), ...(interest.data?.monthlyBatches || [])]
-  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits, investmentReturns.data, salary.data?.history || [])
+  const switchRecords = switches.data?.records || []
+  const rows = buildStatement(purchases.data, fundId, adjustments.data, allBatches, deposits, investmentReturns.data, salary.data?.history || [], switchRecords)
+  // Once a switch touches this fund, units held come from the server's ledger reader (all stored movements).
+  const switchedPosition = switchRecords.some((r) => r.source.fundId === fundId || r.destination.fundId === fundId) ? switches.data?.held.find((h) => h.id === fundId)?.position : null
   const latest = latestClosingBalance(rows)
   const canManage = !!permissions?.canManageFunding
   const eligible = funding.data?.status === "confirmed" && ["APPROVED", "ACTIVE"].includes(String(policy.status).toUpperCase())
@@ -88,7 +97,7 @@ const PortfolioTracking = () => {
           <Item label="Initial Purchase Date" value={bought ? formatDate(bought.purchaseDate) : null} />
           <Item label="Initial Unit Price" value={bought ? formatPrice(bought.unitPrice) : null} />
           <Item label="Initial Units Purchased" value={bought ? formatUnits(bought.units) : null} />
-          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits, investmentReturns.data, salary.data?.history || [])) : null} />
+          <Item label="Current Units Held" value={interest.error ? "Unavailable — retry loading" : switchedPosition ? formatUnits(switchedPosition.units) : bought ? formatUnits(currentUnitsHeld(bought.units, allBatches, fundId, deposits, investmentReturns.data, salary.data?.history || [])) : null} />
           <Item label="Latest Closing Balance" value={interest.error ? "Unavailable — retry loading" : latest ? formatMoney(latest) : null} />
         </div>
       </div>
@@ -97,10 +106,10 @@ const PortfolioTracking = () => {
         {interest.data?.canAddInterest && <InterestDepositSection key={`${policyId}/${fundId}`} preview={interest.preview} confirm={interest.confirm} />}
         {interest.data?.canProcessMonthly && <MoneyMarketMonthlySection key={`mm/${policyId}/${fundId}`} preview={interest.monthlyPreview} confirm={interest.monthlyConfirm} />}
       </div>}
-      {bought && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
+      {(bought || switchedPosition) && canManage && eligible && interest.data && interest.data.fundType !== "Money Market" && <MonthlyProcessingSection fundId={fundId} preview={monthly.preview} confirm={monthly.confirm} />}
       {interest.error && <p role="alert" className="text-sm text-destructive">{interest.error}</p>}
       {interest.data?.fundType === "Money Market" && !interest.data.canAddInterest && interest.data.reason && <p className="text-sm text-muted-foreground">{interest.data.reason}</p>}
-      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} returns={investmentReturns.data} salaries={salary.data?.history || []} /></div>}
+      {interest.loading ? <p className="text-sm text-muted-foreground">Loading interest records…</p> : !interest.error && <div className={card}><InvestmentStatementSection purchases={purchases.data} fundId={fundId} adjustments={adjustments.data} batches={allBatches} deposits={deposits} returns={investmentReturns.data} salaries={salary.data?.history || []} switches={switchRecords} /></div>}
     </div>
   )
 }

@@ -11,6 +11,7 @@
 - Fund-level Excel uploads for client-specific monthly interest and investment returns (enhancing the existing uploads).
 - Individual policy processing retained for exceptions.
 - Downloadable client investment statements.
+- Document Management (expands the policy Documents section): one secure store and viewer for policy documents, fund switching instructions, investment statements, banking documents and other supporting documents, with categories, upload history, access control and audit. Fund switching forms already use the separate supporting-documents store as its first category.
 
 ## UAT — Initial unit purchases and salary management
 - [x] Fixed salary runtime blockers (missing weekend check, wrong policy route parameter, unregistered audit actions, missing models).
@@ -19,7 +20,10 @@
 - [x] Salary payments flow into statement, units held, closing balance and later Money Market processing; real-database tests pass.
 - [ ] Staging check of Luba's policy: confirm the displayed salary matches the approved conversion (legacy amount is recovered from saved review figures and flagged).
 - [ ] Annual salary processing — waits on business rules.
-- [ ] Fund switching — not started.
+- [x] Fund switching implemented (both legs + fee + yearly counter + signed form + audit in one transaction); unit and real replica-set tests pass.
+- [ ] Staging check of fund switching on an Active policy (set the Switch Fee in Fee Configuration first; the server needs it saved once).
+- [ ] Client to confirm product-specific fund eligibility for switches (currently any Active Prudential or Money Market fund).
+- [ ] Salary schedule for a Money Market fund opened only by a switch (no initial purchase) — waits on business rules.
 
 ## Phase 4B — Money Market monthly processing
 - [x] Confirmed latest backup-main (45f804c, admin fee unit deductions) before implementing.

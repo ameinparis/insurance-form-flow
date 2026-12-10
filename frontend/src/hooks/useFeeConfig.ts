@@ -57,8 +57,8 @@ export const useFeeConfig = () => {
       .then((data) => {
         if (!active || !data || typeof data.administrationFeePct !== "string") return
         const value = Number(data.administrationFeePct)
-        if (!Number.isFinite(value)) return
-        setConfig((prev) => ({ ...prev, administrationFeePct: value }))
+        const switchFee = typeof data.switchFee === "string" && data.switchFee !== "" ? Number(data.switchFee) : NaN
+        setConfig((prev) => ({ ...prev, ...(Number.isFinite(value) ? { administrationFeePct: value } : {}), ...(Number.isFinite(switchFee) ? { switchFee } : {}) }))
       })
       .catch(() => undefined)
     return () => { active = false }
@@ -73,11 +73,15 @@ export const useFeeConfig = () => {
     } catch {
       /* ignore */
     }
-    if (next.administrationFeePct !== undefined) {
+    // Administration fee and switch fee are stored centrally; fund switching reads the switch fee on the server.
+    if (next.administrationFeePct !== undefined || next.switchFee !== undefined) {
       void fetch(`${API_BASE_URL}/fee-config`, {
         method: "PUT",
         headers: authHeaders(),
-        body: JSON.stringify({ administrationFeePct: String(next.administrationFeePct) }),
+        body: JSON.stringify({
+          ...(next.administrationFeePct !== undefined ? { administrationFeePct: String(next.administrationFeePct) } : {}),
+          ...(next.switchFee !== undefined ? { switchFee: String(next.switchFee) } : {}),
+        }),
       }).catch(() => undefined)
     }
     window.dispatchEvent(new Event(EVENT))

@@ -134,3 +134,15 @@ test("same-date movements follow their stored ledger sequence", () => {
   const rows = buildStatement([purchase], "f1", [], [], [dep], [], [sal])
   assert.deepEqual(rows.map(r => r.closingBalance), ["100.00", "105.00", "95.00"])
 })
+
+test("fund switch rows appear in each fund's statement in stored order, from stored values only", () => {
+  const sw = { effectiveDate: "2026-03-10",
+    source: { fundId: "f1", sequence: 4, rows: [
+      { type: "SWITCH_OUT", description: "Fund Switch to Money Market Fund", movement: "-820.00", units: "-820", unitPrice: "1", closingBalance: "180.00" },
+      { type: "SWITCH_FEE", description: "Switch Fee", movement: "-180.00", units: "-180", unitPrice: "1", closingBalance: "0.00" }] },
+    destination: { fundId: "f2", sequence: 2, rows: [{ type: "SWITCH_IN", description: "Fund Switch from Managed Prudential Fund", movement: "820.00", units: "820", unitPrice: "1", closingBalance: "820.00" }] } }
+  const src = buildStatement([p()], "f1", [], [], [], [], [], [sw])
+  assert.deepEqual(src.slice(1).map((r) => [r.type, r.marketValue, r.closingBalance]), [["FUND_SWITCH_OUT", "-820.00", "180.00"], ["SWITCH_FEE", "-180.00", "0.00"]])
+  const dst = buildStatement([], "f2", [], [], [], [], [], [sw])
+  assert.deepEqual(dst.map((r) => [r.description, r.closingBalance]), [["Fund Switch from Managed Prudential Fund", "820.00"]])
+})

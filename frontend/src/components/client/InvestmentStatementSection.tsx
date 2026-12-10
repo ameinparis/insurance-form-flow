@@ -1,8 +1,8 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, type StoredPurchase, type StoredMarketAdjustment, type StoredMonthlyBatch, type StoredInterestDeposit, type StoredInvestmentReturn, type StoredSalaryPayment } from "@/lib/investmentStatement"
+import { buildStatement, formatDate, formatMoney, formatPrice, formatUnits, type StoredPurchase, type StoredMarketAdjustment, type StoredMonthlyBatch, type StoredInterestDeposit, type StoredInvestmentReturn, type StoredSalaryPayment, type StoredFundSwitchRows } from "@/lib/investmentStatement"
 
-export function InvestmentStatementSection({ purchases, fundId, adjustments = [], batches = [], deposits = [], returns = [], salaries = [] }: { purchases: StoredPurchase[]; fundId?: string; adjustments?: StoredMarketAdjustment[]; batches?: StoredMonthlyBatch[]; deposits?: StoredInterestDeposit[]; returns?: StoredInvestmentReturn[]; salaries?: StoredSalaryPayment[] }) {
-  const rows = buildStatement(purchases, fundId, adjustments, batches, deposits, returns, salaries)
+export function InvestmentStatementSection({ purchases, fundId, adjustments = [], batches = [], deposits = [], returns = [], salaries = [], switches = [] }: { purchases: StoredPurchase[]; fundId?: string; adjustments?: StoredMarketAdjustment[]; batches?: StoredMonthlyBatch[]; deposits?: StoredInterestDeposit[]; returns?: StoredInvestmentReturn[]; salaries?: StoredSalaryPayment[]; switches?: StoredFundSwitchRows[] }) {
+  const rows = buildStatement(purchases, fundId, adjustments, batches, deposits, returns, salaries, switches)
   return (
     <div data-investment-statement className="mt-6 rounded-xl border border-border p-4">
       <p className="text-sm font-semibold mb-2">Investment Statement</p>

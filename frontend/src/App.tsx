@@ -15,6 +15,7 @@ import Calculate from "./pages/Calculate";
 import Clients from "./pages/Clients";
 import ClientDetail from "./pages/ClientDetail";
 import PortfolioTracking from "./pages/PortfolioTracking";
+import FundSwitching from "./pages/FundSwitching";
 
 import Claims from "./pages/Claims";
 import Conversions from "./pages/Conversions";
