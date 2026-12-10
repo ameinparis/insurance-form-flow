@@ -1,10 +1,11 @@
 import { useState } from "react"
 import { Navigate } from "react-router-dom"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Users, Percent, Landmark } from "lucide-react"
+import { Users, Percent, Landmark, Wallet } from "lucide-react"
 import Team from "./Team"
 import FeeConfiguration from "@/components/admin/FeeConfiguration"
 import InvestmentManagers from "@/components/admin/InvestmentManagers"
+import SalaryProcessing from "@/components/admin/SalaryProcessing"
 import { useAuth } from "@/lib/authlibrary"
 import { roleLabel } from "@/lib/permissions"
 
@@ -52,6 +53,12 @@ const Administration = () => {
                 Investment Managers
               </TabsTrigger>
             )}
+            {permissions.canManageFunding && (
+              <TabsTrigger value="salaries" className="rounded-xl gap-2">
+                <Wallet className="h-4 w-4" />
+                Salaries
+              </TabsTrigger>
+            )}
           </TabsList>
         </Tabs>
       </div>
@@ -69,6 +76,11 @@ const Administration = () => {
           {permissions.canManageInvestments && (
             <TabsContent value="investments" className="mt-0">
               <InvestmentManagers />
+            </TabsContent>
+          )}
+          {permissions.canManageFunding && (
+            <TabsContent value="salaries" className="mt-0">
+              <SalaryProcessing />
             </TabsContent>
           )}
         </Tabs>

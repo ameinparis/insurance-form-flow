@@ -54,7 +54,7 @@ function getMoneyMarketBatchModel(mongoose) {
     movement: { type: D, required: true }, units: { type: D, required: true }, closingBalance: { type: D, required: true } }, { _id: false });
   const schema = new mongoose.Schema({
     policyId: { type: String, required: true }, fundId: { type: String, required: true },
-    sequence: { type: Number, required: true }, valuationDate: { type: String, required: true },
+    sequence: { type: Number, required: true }, valuationDate: { type: String, required: true }, accountingMonth: { type: String },
     previousDate: { type: String, required: true }, previousTransaction: { type: String, required: true },
     unitPrice: { type: D, required: true }, unitsBefore: { type: D, required: true }, previousClosingBalance: { type: D, required: true },
     interestAmount: { type: D, required: true }, funeralPremium: { type: D, required: true }, allocationPercent: { type: D, required: true },
@@ -66,6 +66,8 @@ function getMoneyMarketBatchModel(mongoose) {
   }, { timestamps: true });
   schema.index({ policyId: 1, fundId: 1, valuationDate: 1 }, { unique: true });
   schema.index({ policyId: 1, fundId: 1, sequence: 1 }, { unique: true });
+  // One funeral premium/admin fee per accounting month; legacy records without the key are left untouched.
+  schema.index({ policyId: 1, fundId: 1, accountingMonth: 1 }, { unique: true, partialFilterExpression: { accountingMonth: { $type: "string" } } });
   return mongoose.model("PolicyMoneyMarketBatch", schema);
 }
 
@@ -77,6 +79,7 @@ async function computeMoneyMarketBatch(deps, valuationDate, interestAmount) {
   const state = await resolveInterestState(deps);
   if (!state.eligible) throw error(state.reason.replace("adding interest", "monthly processing"), 409, "NOT_ELIGIBLE");
   if ((state.mmBatches || []).some((b) => b.valuationDate === valuationDate)) throw error(`Monthly processing already exists for ${valuationDate}`, 409, "DUPLICATE_BATCH");
+  if ((state.mmBatches || []).some((b) => String(b.valuationDate).slice(0, 7) === String(valuationDate).slice(0, 7))) throw error(`Funeral premium and administration fee were already processed for ${String(valuationDate).slice(0, 7)}`, 409, "DUPLICATE_MONTH");
   if (valuationDate <= state.prior.date) throw error(`Select a valuation date after the latest transaction (${state.prior.date})`, 409, "OUT_OF_ORDER");
 
   const form = deps.policy.form || {};
@@ -160,7 +163,7 @@ function registerMoneyMarketMonthly({ app, mongoose, authenticateToken, AuditLog
       await session.withTransaction(async () => {
         const p = await compute(session);
         const D = (v) => mongoose.Types.Decimal128.fromString(String(v));
-        const doc = { ...p };
+        const doc = { ...p, accountingMonth: String(p.valuationDate).slice(0, 7) };
         for (const k of DECIMAL_KEYS) doc[k] = D(p[k]);
         doc.rows = p.rows.map((r) => ({ ...r, movement: D(r.movement), units: D(r.units), closingBalance: D(r.closingBalance) }));
         const records = await PolicyMoneyMarketBatch.create([doc], { session });

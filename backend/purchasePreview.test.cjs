@@ -93,12 +93,16 @@ test("fund not in policy → 404; bad date → 400", async () => {
   assert.equal((await s.call("rootAdmin", "P2", "fA", "2026-01-05")).body.code, "FUND_NOT_IN_POLICY");
   assert.equal((await s.call("rootAdmin", "P1", "fB", "05.01.2026")).code, 400);
 });
-test("Money Market purchase uses recorded 1.00 exact-date price and never rewrites a different price", async () => {
-  const bad = setup({ fundType: "Money Market" });
-  const r = await bad.call("rootAdmin", "P1", "fA", "2026-01-05");
-  assert.equal(r.code, 422); assert.equal(r.body.code, "FIXED_PRICE_REVIEW"); assert.ok(bad.unchanged());
-  const good = setup({ fundType: "Money Market", price: "1.00" });
-  const p = await good.call("rootAdmin", "P1", "fA", "2026-01-05");
-  assert.equal(p.body.estimatedUnits, "250"); assert.equal(p.body.unitPrice, "1.000000"); assert.ok(good.unchanged());
-  assert.equal((await good.call("rootAdmin", "P1", "fA", "2026-01-06")).code, 404);
+test("Money Market purchase always uses fixed BWP 1.00 without a recorded price, on any date", async () => {
+  const s = setup({ fundType: "Money Market", price: "2.5" });
+  for (const date of ["2026-01-05", "2026-01-06"]) {
+    const p = await s.call("rootAdmin", "P1", "fA", date);
+    assert.equal(p.code, 200); assert.equal(p.body.estimatedUnits, "250"); assert.equal(p.body.unitPrice, "1.000000");
+    assert.equal(p.body.valuationId, "FIXED_MONEY_MARKET_1.00");
+  }
+  assert.ok(s.unchanged());
+});
+test("Prudential (non Money Market) purchase still requires an exact-date price", async () => {
+  const s = setup();
+  assert.equal((await s.call("rootAdmin", "P1", "fA", "2026-01-06")).body.code, "PRICE_NOT_FOUND");
 });

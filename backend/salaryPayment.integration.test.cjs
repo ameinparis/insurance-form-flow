@@ -52,7 +52,7 @@ before(async () => {
   Object.assign(M, { users: { admin: String(admin._id), advisor: String(adv._id) }, mm: String(mm._id), pru: String(pru._id), PolicyUnitPurchase, PolicySalaryPayment, AuditLog, D, Policy });
   await PolicyUnitPurchase.create({ policyId: "POL-T1", fundId: String(pru._id), type: "INITIAL", purchaseDate: "2026-03-02", investmentAmount: D("50000"),
     unitPrice: D("3.0798"), units: D("16234.82"), closingBalance: D("50000.00"), valuationId: "v", valuationRevision: 1, inputHash: "h", authorisedBy: { id: "a" }, confirmedAt: new Date() });
-  const app = { get: (p, _a, h) => { routes[`GET ${p}`] = h }, post: (p, _a, h) => { routes[`POST ${p}`] = h } };
+  const app = { get: (p, _a, h) => { routes[`GET ${p}`] = h }, post: (p, a, h) => { routes[`POST ${p}`] = h || a }, put: (p, _a, h) => { routes[`PUT ${p}`] = h } };
   registerSalaryPayment({ app, mongoose, authenticateToken: null, AuditLog, User, Organisation, requireRootOrgAccess: async () => true,
     getPolicy: () => Policy, PolicySalaryPayment, PolicyUnitPurchase, AssetManagerFund, PolicyFunding, Quotes, holidays: null });
 });
@@ -92,15 +92,35 @@ test("salary pays from Money Market only, month after purchase, with audit, in o
   assert.equal(next.json.payment.closingBalance, "12000.00", "uses previous salary closing balance");
 });
 
+test("central run recovers missed months oldest first, skips and flags insufficient balance, and is idempotent", { skip }, async () => {
+  assert.equal((await call("POST", "/api/salary-run", { body: {} })).status, 400, "requires confirmation");
+  assert.equal((await call("POST", "/api/salary-run", { user: "advisor", body: { confirmed: true } })).status, 403);
+  const r = await call("POST", "/api/salary-run", { body: { confirmed: true } });
+  assert.equal(r.status, 201, JSON.stringify(r.json));
+  const mine = r.json.run.results.filter((x) => x.policyId === "POL-T1");
+  assert.deepEqual(mine.map((x) => [x.period, x.outcome]), [["2026-06", "paid"], ["2026-07", "paid"], ["2026-08", "paid"], ["2026-09", "skipped"]]);
+  assert.equal(mine[3].flag, "insufficient-balance");
+  const again = await call("POST", "/api/salary-run", { body: { confirmed: true } });
+  assert.equal(again.json.run.counts.paid, 0, "no duplicate deductions on retry");
+  assert.equal(await M.PolicySalaryPayment.countDocuments({ policyId: "POL-T1" }), 5);
+  const ov = await call("GET", "/api/salary-run/overview");
+  assert.equal(ov.json.automation.enabled, false, "automation is off by default");
+  // Scheduled endpoint refuses without a token and writes nothing while disabled.
+  const res = (s0) => { let status = 200, json; return { r: { status(s) { status = s; return this; }, json(j) { json = j; return this; } }, get: () => ({ status, json }) }; };
+  const a = res(); await routes["POST /api/internal/salary-run"]({ headers: {} }, a.r); assert.equal(a.get().status, 401);
+  process.env.SALARY_RUN_TOKEN = "t".repeat(32);
+  const b = res(); await routes["POST /api/internal/salary-run"]({ headers: { "x-salary-run-token": "t".repeat(32) } }, b.r); assert.equal(b.get().json.status, "disabled");
+});
+
 test("insufficient balance and annual frequency are refused without writes", { skip }, async () => {
-  for (const p of ["2026-06", "2026-07", "2026-08"]) await call("POST", P, { body: { period: p } }); // 12000 → 0
+  // 2026-06..08 were paid by the central run (12000 → 0).
   const r = await call("POST", P, { body: { period: "2026-09" } });
   assert.equal(r.status, 409); assert.match(r.json.message, /Insufficient/);
   await M.Policy.updateOne({ id: "POL-T1" }, { $set: { "form.salaryFrequency": "Annual" } });
   assert.equal((await call("GET", P)).json.schedule.status, "pending-rules");
   assert.equal((await call("POST", P, { body: { period: "2026-09" } })).status, 409);
   assert.equal(await M.PolicySalaryPayment.countDocuments(), 5);
-  assert.equal(await M.AuditLog.countDocuments({ action: "SALARY_PAYMENT" }), 5);
+  assert.equal(await M.AuditLog.countDocuments({ action: "SALARY_PAYMENT", "metadata.period": { $exists: true } }), 5);
 });
 
 test("an invalid audit action aborts the transaction (no orphan record)", { skip }, async () => {

@@ -128,3 +128,9 @@ test("funeral premium units = -premium / new price, full precision, reduce units
   assert.ok(c.unitsHeldAfter.startsWith("442269.14574970"));
   assert.equal(c.marketAdjustment, "10003.72"); // MA uses units before the deduction
 });
+test("a second Prudential monthly batch in the same accounting month is blocked (no duplicate premium/fee)", async () => {
+  const s = setup();
+  s.valuations.unshift({ _id: "v0", fundId: "fA", valuationDate: "2026-02-10", unitPrice: "2.5", revision: 1 });
+  await s.confirmFromPreview("rootAdmin", "2026-02-10");
+  assert.equal((await s.preview("rootAdmin", "2026-02-28")).body.code, "DUPLICATE_MONTH");
+});

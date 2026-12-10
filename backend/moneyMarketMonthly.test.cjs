@@ -90,3 +90,9 @@ test("Prudential share of the same premium is 20 x 70% = 14", () => {
   const r = monthlyCalculation({ unitsHeld: "1000", previousUnitPrice: "3", newUnitPrice: "3", previousClosingBalance: "3000.00", funeralPremium: "20", allocationPercent: "70", adminFeePercent: "0.0833" });
   assert.equal(r.funeralPremium, "-14.00");
 });
+test("a second Money Market monthly batch in the same accounting month is blocked (no duplicate premium/fee)", async () => {
+  const s = setup();
+  s.mm.push({ _id: "b1", valuationDate: "2026-02-01", sequence: 1, unitPrice: "1.00", unitsHeldAfter: "998.16", interestUnits: "5", funeralUnits: "-6", adminFeeUnits: "-0.84",
+    rows: [{ units: "5" }, { units: "-6" }, { units: "-0.84", closingBalance: "998.16" }] });
+  await assert.rejects(computeMoneyMarketBatch(s.deps, "2026-02-27", "1"), (e) => e.code === "DUPLICATE_MONTH");
+});

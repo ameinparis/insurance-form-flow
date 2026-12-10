@@ -45,7 +45,7 @@ function getMonthlyBatchModel(mongoose) {
     movement: { type: D, required: true }, closingBalance: { type: D, required: true } }, { _id: false });
   const schema = new mongoose.Schema({
     policyId: { type: String, required: true }, fundId: { type: String, required: true },
-    sequence: { type: Number, required: true }, valuationDate: { type: String, required: true },
+    sequence: { type: Number, required: true }, valuationDate: { type: String, required: true }, accountingMonth: { type: String },
     previousDate: { type: String, required: true }, previousTransaction: { type: String, required: true },
     unitsHeld: { type: D, required: true }, previousUnitPrice: { type: D, required: true }, newUnitPrice: { type: D, required: true },
     previousClosingBalance: { type: D, required: true },
@@ -60,6 +60,7 @@ function getMonthlyBatchModel(mongoose) {
   }, { timestamps: true });
   schema.index({ policyId: 1, fundId: 1, valuationDate: 1 }, { unique: true });
   schema.index({ policyId: 1, fundId: 1, sequence: 1 }, { unique: true });
+  schema.index({ policyId: 1, fundId: 1, accountingMonth: 1 }, { unique: true, partialFilterExpression: { accountingMonth: { $type: "string" } } });
   return mongoose.model("PolicyMonthlyBatch", schema);
 }
 
@@ -104,6 +105,7 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   const prior = candidates[candidates.length - 1];
   const nextSequence = Math.max(0, ...legacy.map((a) => a.sequence), ...batches.map((b) => b.sequence), ...returns.map((r) => r.sequence), ...legs.map((l) => l.sequence)) + 1;
   if (batches.some((b) => b.valuationDate === date)) return fail(409, "DUPLICATE_BATCH", `Monthly processing already exists for ${date}`);
+  if (batches.some((b) => String(b.valuationDate).slice(0, 7) === date.slice(0, 7))) return fail(409, "DUPLICATE_MONTH", `Funeral premium and administration fee were already processed for ${date.slice(0, 7)}`);
   if (date <= prior.date) return fail(409, "OUT_OF_ORDER", `Select a valuation date after the latest transaction (${prior.date})`);
 
   const valuation = await Valuation.findOne({ fundId: fid, valuationDate: date }).lean();
@@ -194,7 +196,7 @@ function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyInvestmentR
       if (b.inputHash !== p.inputHash) return res.status(409).json({ code: "PREVIEW_STALE", message: "Prices, balances, fees or premiums changed since the preview. Preview again before confirming." });
       const D = (v) => toDecimal(new Decimal(String(v)).toSignificantDigits(34).toString());
       const record = await PolicyMonthlyBatch.create({
-        policyId: policy.id, fundId: p.fundId, sequence: p.sequence, valuationDate: date, previousDate: p.previousDate,
+        policyId: policy.id, fundId: p.fundId, sequence: p.sequence, valuationDate: date, accountingMonth: date.slice(0, 7), previousDate: p.previousDate,
         previousTransaction: p.previousTransaction, unitsHeld: D(p.unitsHeld), previousUnitPrice: D(p.previousUnitPrice),
         newUnitPrice: D(p.newUnitPrice), previousClosingBalance: D(p.previousClosingBalance), funeralPremium: D(p.funeralPremium),
         funeralUnits: D(p.funeralUnits), adminFeeUnits: D(p.adminFeeUnits), unitsHeldAfter: D(p.unitsHeldAfter),
@@ -231,6 +233,9 @@ function registerMonthlyProcessing({ app, mongoose, authenticateToken, ...deps }
   app.get("/api/policies/:policyId/monthly-batches", authenticateToken, h.list);
   app.get("/api/policies/:policyId/funds/:fundId/monthly-preview", authenticateToken, h.preview);
   app.post("/api/policies/:policyId/funds/:fundId/monthly-batches", authenticateToken, h.confirm);
+  // Fund-level month-end processing reuses these exact handlers per policy.
+  const { requireFundingManager } = createFundingGuard({ User: deps.User, Organisation: deps.Organisation });
+  require("./fundProcessing.cjs").registerFundProcessing({ app, mongoose, authenticateToken, requireFundingManager, getPolicy: deps.getPolicy, AssetManagerFund: deps.AssetManagerFund, handlers: h });
   return { PolicyMonthlyBatch };
 }
 

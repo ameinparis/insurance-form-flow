@@ -4,13 +4,22 @@
 - Staging check of the UAT fixes (salary in statement, no investment-returns 404, faster Portfolio Tracking, salary due-date block).
 - Decide reconciliation of Luba's early January 2027 salary (it blocks December month-end processing); recommended: audited salary reversal record.
 
-### Agreed future enhancements (not started)
-- Automatic recurring salary deductions, with separate bank payment reconciliation.
-- Automatic Money Market pricing at BWP 1.00.
-- Centralised unit price processing with eligible policy selection and exclusions.
-- Fund-level Excel uploads for client-specific monthly interest and investment returns (enhancing the existing uploads).
-- Individual policy processing retained for exceptions.
+## Operational automation (before client UAT)
+- [x] Money Market initial purchases always use BWP 1.00; no manual price needed.
+- [x] Fund-level Prudential month-end processing (preview, select all eligible, exclusions with reasons) through the existing per-policy writer.
+- [x] One funeral premium and administration fee per policy, fund and accounting month, whatever the date or method.
+- [x] Central salary run: missed months oldest first, insufficient balance skipped and flagged, idempotent; bank payment confirmation kept separate; scheduled processing off by default.
+- [x] Investigated regression_safeguards test: it fails only when backend packages are not installed; passes otherwise.
+- [x] Money Market monthly interest and Prudential returns uploads already have templates, preview, confirmation and results downloads.
+- [ ] Staging: add Heroku Scheduler daily job `node backend/jobs/runSalaries.cjs` with APP_URL and SALARY_RUN_TOKEN set — waits on staging access.
+- [ ] Staging browser check of month-end processing and salary overview with real policies — waits on staging deploy.
+- [ ] Botswana public holiday calendar beyond 2027 — waits on confirmed dates.
+- [ ] Bank payment confirmation: confirm who records it and whether a bank reference is mandatory — waits on client.
+
+### Deferred until client feedback
 - Downloadable client investment statements.
+- Claims Management.
+- Further redesign.
 - Document Management (expands the policy Documents section): one secure store and viewer for policy documents, fund switching instructions, investment statements, banking documents and other supporting documents, with categories, upload history, access control and audit. Fund switching forms already use the separate supporting-documents store as its first category.
 
 ## UAT — Initial unit purchases and salary management

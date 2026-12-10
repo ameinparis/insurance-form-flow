@@ -6,7 +6,8 @@
 const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
-const { assertMoneyMarketPrice } = require("./moneyMarket.cjs");
+const { assertMoneyMarketPrice, isMoneyMarket, MONEY_MARKET_PRICE } = require("./moneyMarket.cjs");
+const FIXED_MM_VALUATION_ID = "FIXED_MONEY_MARKET_1.00";
 const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 /* ROUND_HALF_UP */ });
 const { previewInitialUnits, readApprovedActivationInput } = require("./investmentPreview.cjs");
 
@@ -27,10 +28,17 @@ async function computeInitialPurchase({ policy, fundId, date, PolicyFunding, Ass
   catch (e) { return fail(422, "SNAPSHOT_REVIEW", e.message); }
   const fund = input.funds.find((f) => f.fundId === String(fundId));
   if (!fund) return fail(404, "FUND_NOT_IN_POLICY", "This fund is not part of the approved policy allocation");
-  const valuation = await Valuation.findOne({ fundId: fund.fundId, valuationDate: date }).lean();
-  if (!valuation) return fail(404, "PRICE_NOT_FOUND", `No unit price recorded for this fund on ${date}. Record it in Investment Managers first.`);
-  try { assertMoneyMarketPrice(funds.find(f => String(f._id) === fund.fundId), valuation.unitPrice); }
-  catch (e) { return fail(422, "FIXED_PRICE_REVIEW", e.message); }
+  const fundDoc = funds.find(f => String(f._id) === fund.fundId);
+  let valuation;
+  if (isMoneyMarket(fundDoc)) {
+    // Money Market is always BWP 1.00: no manual price entry; the purchase pins the fixed price.
+    valuation = { _id: FIXED_MM_VALUATION_ID, revision: 0, valuationDate: date, unitPrice: MONEY_MARKET_PRICE };
+  } else {
+    valuation = await Valuation.findOne({ fundId: fund.fundId, valuationDate: date }).lean();
+    if (!valuation) return fail(404, "PRICE_NOT_FOUND", `No unit price recorded for this fund on ${date}. Record it in Investment Managers first.`);
+    try { assertMoneyMarketPrice(fundDoc, valuation.unitPrice); }
+    catch (e) { return fail(422, "FIXED_PRICE_REVIEW", e.message); }
+  }
   const preview = previewInitialUnits(fund.approvedAmount, valuation.unitPrice.toString());
   const closingBalance = new Decimal(preview.unitsPreview).times(preview.appliedPrice).toFixed(2);
   return { result: {

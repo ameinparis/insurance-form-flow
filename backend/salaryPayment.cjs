@@ -182,29 +182,24 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
     }
   })
 
-  app.post('/api/policies/:policyId/salary-payments', authenticateToken, async (req, res) => {
-    const actor = await requireFundingManager(req, res); if (!actor) return
-    const access = await requireInvestmentPolicyAccess(req, res); if (!access) return
-    let session
+  /** Records one salary period; shared by the individual POST and the central/scheduled run. */
+  const paySalaryPeriod = async (policy, actor, period, fundIdHint) => {
+    if (!period || !/^\d{4}-\d{2}$/.test(period)) throw fail(400, 'INVALID_PERIOD', 'period (YYYY-MM) required')
+    if (policy.status !== 'ACTIVE') throw fail(409, 'NOT_ACTIVE', 'Policy must be Active before salary can be processed')
+    const config = resolveSalaryConfig(policy, await loadQuote(policy))
+    if (config.missing.length) throw fail(409, 'NOT_CONFIGURED', 'Salary configuration is incomplete; salary cannot be processed')
+    if (config.frequency !== 'Monthly') throw fail(409, 'ANNUAL_PENDING', 'Annual salary processing is not yet available')
+    const mm = await findMoneyMarketFund(policy)
+    if (!mm) throw fail(409, 'NO_MONEY_MARKET', 'Salary is paid only from the Money Market Fund')
+    if (fundIdHint && String(fundIdHint) !== mm.id) throw fail(409, 'NOT_MONEY_MARKET', 'Salary can only be paid from the Money Market Fund')
+    const schedule = await buildSchedule(policy, config, mm)
+    if (schedule.status !== 'scheduled') throw fail(409, 'NOT_SCHEDULED', schedule.message)
+    if (period !== schedule.nextPeriod) throw fail(409, 'OUT_OF_ORDER', `The next payable salary period is ${schedule.nextPeriod}`)
+    const paymentDate = schedule.nextScheduledDate
+    if (!isSalaryDue(paymentDate, todayInBotswana())) throw fail(409, 'NOT_YET_DUE', `The ${period} salary is not due until ${paymentDate}`)
+    const session = await mongoose.startSession()
+    let saved
     try {
-      const { period } = req.body || {}
-      if (!period || !/^\d{4}-\d{2}$/.test(period)) throw fail(400, 'INVALID_PERIOD', 'period (YYYY-MM) required')
-      const policy = access.policy
-      if (policy.status !== 'ACTIVE') throw fail(409, 'NOT_ACTIVE', 'Policy must be Active before salary can be processed')
-      const config = resolveSalaryConfig(policy, await loadQuote(policy))
-      if (config.missing.length) throw fail(409, 'NOT_CONFIGURED', 'Salary configuration is incomplete; salary cannot be processed')
-      if (config.frequency !== 'Monthly') throw fail(409, 'ANNUAL_PENDING', 'Annual salary processing is not yet available')
-      const mm = await findMoneyMarketFund(policy)
-      if (!mm) throw fail(409, 'NO_MONEY_MARKET', 'Salary is paid only from the Money Market Fund')
-      if (req.body.fundId && String(req.body.fundId) !== mm.id) throw fail(409, 'NOT_MONEY_MARKET', 'Salary can only be paid from the Money Market Fund')
-      const schedule = await buildSchedule(policy, config, mm)
-      if (schedule.status !== 'scheduled') throw fail(409, 'NOT_SCHEDULED', schedule.message)
-      if (period !== schedule.nextPeriod) throw fail(409, 'OUT_OF_ORDER', `The next payable salary period is ${schedule.nextPeriod}`)
-      const paymentDate = schedule.nextScheduledDate
-      if (!isSalaryDue(paymentDate, todayInBotswana())) throw fail(409, 'NOT_YET_DUE', `The ${period} salary is not due until ${paymentDate}`)
-
-      session = await mongoose.startSession()
-      let saved
       await session.withTransaction(async () => {
         const state = await resolveInterestState({ policy, fundId: mm.id, session, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment, PolicyMonthlyBatch, PolicyInterestDeposit, PolicyMoneyMarketBatch, PolicySalaryPayment: Model, isValidId: checkId })
         if (!state.eligible) throw fail(409, 'NOT_ELIGIBLE', state.reason)
@@ -227,20 +222,30 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
           details: `Salary for ${period} paid from ${mm.name} on policy ${policy.id}`,
           metadata: { entityType: 'Policy', entityId: policy.id, policyId: policy.id, fundId: mm.id, period, paymentDate,
             amount: amount.toFixed(2), closingBalance: closing, sequence: state.sequence, amountSource: config.amountSource,
-            ref: crypto.randomUUID() },
+            ref: crypto.randomUUID(), runId: actor.runId },
         }], { session })
         saved = doc
       })
+    } finally { await session.endSession() }
+    return saved
+  }
+
+  app.post('/api/policies/:policyId/salary-payments', authenticateToken, async (req, res) => {
+    const actor = await requireFundingManager(req, res); if (!actor) return
+    const access = await requireInvestmentPolicyAccess(req, res); if (!access) return
+    try {
+      const saved = await paySalaryPeriod(access.policy, actor, (req.body || {}).period, (req.body || {}).fundId)
       res.status(201).json({ payment: view(saved) })
     } catch (e) {
       if (e?.code === 11000) return res.status(409).json({ code: 'STATE_ADVANCED', message: 'Salary for this period or sequence was already recorded. Reload and try again.' })
       if (e?.status) return res.status(e.status).json({ code: e.code, message: e.message })
       console.error('Salary payment error:', e)
       res.status(503).json({ code: 'SALARY_UNAVAILABLE', message: 'Salary processing could not be completed safely.' })
-    } finally {
-      if (session) session.endSession()
     }
   })
+
+  require('./salaryRun.cjs').registerSalaryRun({ app, mongoose, authenticateToken, AuditLog, requireFundingManager, getPolicy,
+    Model, loadQuote, findMoneyMarketFund, buildSchedule, paySalaryPeriod, view, resolveSalaryConfig, todayInBotswana, isSalaryDue })
 }
 
 module.exports = { todayInBotswana, isSalaryDue, calculateSalaryPaymentDate, getSalaryPaymentModel, registerSalaryPayment, resolveSalaryConfig, firstSalaryPeriod, nextUnpaidPeriod, normaliseFrequency, DEFAULT_BOTSWANA_HOLIDAYS }
