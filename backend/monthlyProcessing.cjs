@@ -82,7 +82,9 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
     const fund = await AssetManagerFund.findById(fid).select("type").lean();
     if (isMoneyMarket(fund)) return fail(409, "MONEY_MARKET_INTEREST_ONLY", "Use Interest on Deposit for Money Market funds. Monthly interest and deductions are not enabled yet.");
   }
-  const purchase = await PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: fid, type: "INITIAL" }).lean();
+  const { loadSwitchLegs, openingFromSwitch, sumUnits } = require("./fundSwitch.cjs");
+  const legs = await loadSwitchLegs(null, policy.id, fid);
+  const purchase = (await PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: fid, type: "INITIAL" }).lean()) || openingFromSwitch(legs);
   if (!purchase) return fail(409, "NO_PURCHASE", "Initial units must be purchased before monthly processing");
 
   // Prior state = latest stored transaction (purchase, legacy adjustment or monthly batch).
@@ -97,9 +99,10 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
     ...legacy.map((a) => ({ date: a.valuationDate, price: str(a.newUnitPrice), balance: str(a.newClosingBalance), sequence: a.sequence, ref: `adjustment:${a._id || a.sequence}` })),
     ...batches.map((b) => ({ date: b.valuationDate, price: str(b.newUnitPrice), balance: str(b.rows[2].closingBalance), sequence: b.sequence, ref: `batch:${b._id || b.sequence}` })),
     ...returns.map((r) => ({ date: r.valuationDate, price: str(r.unitPrice), balance: str(r.closingBalance), sequence: r.sequence, ref: `return:${r._id || r.sequence}` })),
+    ...legs.map((l) => ({ date: l.date, price: l.price, balance: l.balance, sequence: l.sequence, ref: l.ref })),
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.sequence - b.sequence));
   const prior = candidates[candidates.length - 1];
-  const nextSequence = Math.max(0, ...legacy.map((a) => a.sequence), ...batches.map((b) => b.sequence), ...returns.map((r) => r.sequence)) + 1;
+  const nextSequence = Math.max(0, ...legacy.map((a) => a.sequence), ...batches.map((b) => b.sequence), ...returns.map((r) => r.sequence), ...legs.map((l) => l.sequence)) + 1;
   if (batches.some((b) => b.valuationDate === date)) return fail(409, "DUPLICATE_BATCH", `Monthly processing already exists for ${date}`);
   if (date <= prior.date) return fail(409, "OUT_OF_ORDER", `Select a valuation date after the latest transaction (${prior.date})`);
 
@@ -112,7 +115,10 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
   let allocations = {};
   try { allocations = JSON.parse(form.portfolioAllocations || "{}"); } catch { allocations = {}; }
   const allocRaw = String(allocations?.[fid] ?? "").trim();
-  if (!DEC.test(allocRaw) || new Decimal(allocRaw).gt(100)) return fail(422, "ALLOCATION_MISSING", "Approved allocation for this fund could not be read from the policy");
+  // A fund opened by a switch has no approved allocation: no premium is charged there (approved allocation never edited).
+  if (allocRaw === "" && purchase.openedBySwitch) allocations[fid] = "0";
+  const allocUsed = String(allocations?.[fid] ?? "").trim();
+  if (!DEC.test(allocUsed) || new Decimal(allocUsed).gt(100)) return fail(422, "ALLOCATION_MISSING", "Approved allocation for this fund could not be read from the policy");
   let feeRaw = "";
   if (FeeConfig) {
     const feeConfig = await FeeConfig.findOne({ key: "global" }).lean();
@@ -129,11 +135,12 @@ async function computeMonthlyBatch({ policy, fundId, date, PolicyFunding, Policy
       let next = u.plus(str(b.funeralUnits));
       if (b.adminFeeUnits != null) next = next.plus(str(b.adminFeeUnits));
       return next;
-    }, returns.reduce((u, r) => u.plus(str(r.unitsAcquired)), new Decimal(str(purchase.units))).toSignificantDigits(34)).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
+    }, returns.reduce((u, r) => u.plus(str(r.unitsAcquired)), new Decimal(str(purchase.units)).plus(sumUnits(legs))).toSignificantDigits(34)).toFixed(), previousUnitPrice: full(prior.price), newUnitPrice: full(str(valuation.unitPrice)),
     previousClosingBalance: r2(prior.balance).toFixed(2), funeralPremium: full(premiumRaw),
-    allocationPercent: full(allocRaw), adminFeePercent: full(feeRaw),
+    allocationPercent: full(allocUsed), adminFeePercent: full(feeRaw),
   };
   const calc = monthlyCalculation(inputs);
+  if (new Decimal(calc.closingBalance3).lt(0)) return fail(422, "PREMIUM_EXCEPTION", "Insufficient balance for allocated premium: this fund cannot cover its funeral premium and fees. Flagged for administrator review; nothing was saved.");
   const hashSource = { ...inputs, funeralUnits: calc.funeralUnits, adminFeeUnits: calc.adminFeeUnits, unitsHeldAfter: calc.unitsHeldAfter, policyId: policy.id, fundId: fid, date, previousTransaction: prior.ref,
     valuationId: String(valuation._id), valuationRevision: valuation.revision };
   const inputHash = crypto.createHash("sha256").update(JSON.stringify(hashSource)).digest("hex");

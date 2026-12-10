@@ -5,6 +5,8 @@ const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
 const { MONEY_MARKET_PRICE, isMoneyMarket, assertMoneyMarketPrice } = require("./moneyMarket.cjs");
+const switchLegs = (...a) => require("./fundSwitch.cjs").loadSwitchLegs(...a);
+const openingFromSwitch = (l) => require("./fundSwitch.cjs").openingFromSwitch(l);
 
 const str = (v) => v == null ? "" : v.toString();
 const error = (message, status = 422, code = "STATE_REVIEW") => Object.assign(new Error(message), { status, code });
@@ -74,9 +76,11 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   let selected;
   try { selected = JSON.parse(policy.form?.selectedFunds || "[]"); } catch { selected = []; }
   const saved = Array.isArray(selected) ? selected.find(f => String(f?.id) === fundId) : null;
-  if (!saved) throw error("This fund is not part of this policy", 404, "FUND_NOT_IN_POLICY");
+  // Fund switches can open a holding in a fund outside the approved selection.
+  const legs = await switchLegs(null, policy.id, fundId, session);
+  if (!saved && !legs.some(l => l.side === "destination")) throw error("This fund is not part of this policy", 404, "FUND_NOT_IN_POLICY");
   const fund = await read(AssetManagerFund.findById(fundId), session);
-  if (!fund || (saved.assetManagerId && String(saved.assetManagerId) !== String(fund.assetManagerId)))
+  if (!fund || (saved?.assetManagerId && String(saved.assetManagerId) !== String(fund.assetManagerId)))
     throw error("Fund ownership could not be verified", 422, "FUND_OWNERSHIP");
   const query = { policyId: policy.id, fundId };
   const deposits = await read(PolicyInterestDeposit.find(query), session);
@@ -86,7 +90,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   if (policy.status !== "ACTIVE") return { fund, deposits, mmBatches, eligible: false, reason: "Policy must be Active before adding interest" };
   const funding = await read(PolicyFunding.findOne({ policyId: policy.id }), session);
   if (funding?.status !== "confirmed") return { fund, deposits, mmBatches, eligible: false, reason: "Policy funding must be confirmed first" };
-  const purchase = await read(PolicyUnitPurchase.findOne({ ...query, type: "INITIAL" }), session);
+  const purchase = await read(PolicyUnitPurchase.findOne({ ...query, type: "INITIAL" }), session) || openingFromSwitch(legs);
   if (!purchase) return { fund, deposits, mmBatches, eligible: false, reason: "Initial units must be purchased first" };
   const legacy = PolicyMarketAdjustment ? await read(PolicyMarketAdjustment.find(query), session) : [];
   const batches = PolicyMonthlyBatch ? await read(PolicyMonthlyBatch.find(query), session) : [];
@@ -97,6 +101,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
     ...deposits.map(d => ({ date: d.transactionDate, price: str(d.unitPrice), balance: str(d.closingBalance), sequence: d.sequence, ref: `interest:${d._id}` })),
     ...mmBatches.map(b => ({ date: b.valuationDate, price: str(b.unitPrice), balance: str(b.rows?.[2]?.closingBalance), sequence: b.sequence, ref: `mm-monthly:${b._id}` })),
     ...salaries.map(s => ({ date: s.paymentDate, price: str(1), balance: str(s.closingBalance || s.amount), sequence: s.sequence || 0, ref: `salary:${s._id}` })),
+    ...legs.map(l => ({ date: l.date, price: l.price, balance: l.balance, sequence: l.sequence, ref: l.ref })),
   ].sort((a, b) => a.date.localeCompare(b.date) || a.sequence - b.sequence);
   const prior = candidates[candidates.length - 1];
   for (const c of candidates) {
@@ -110,7 +115,7 @@ async function resolveInterestState({ policy, fundId, session, AssetManagerFund,
   const units = batches.reduce((u, b) => b.funeralUnits == null ? u : u.plus(exact(b.funeralUnits)).plus(b.adminFeeUnits == null ? 0 : exact(b.adminFeeUnits)), exact(purchase.units));
   const withInterest = deposits.reduce((u, d) => u.plus(exact(d.addedUnits)), units);
   const held = mmBatches.reduce((u, b) => u.plus(exact(b.interestUnits)).plus(exact(b.funeralUnits)).plus(exact(b.adminFeeUnits)), withInterest);
-  const heldAfterSalary = salaries.reduce((u, s) => u.minus(exact(str(s.amount))), held);
+  const heldAfterSalary = legs.reduce((u, l) => u.plus(exact(l.units)), salaries.reduce((u, s) => u.minus(exact(str(s.amount))), held));
   if (heldAfterSalary.lt(0)) throw error("Stored units require review");
   return { fund, deposits, mmBatches, purchase, prior, eligible: true, unitsBefore: exact(heldAfterSalary).toFixed(),
     previousClosingBalance: exact(prior.balance).toFixed(2), sequence: Math.max(...candidates.map(c => c.sequence)) + 1,

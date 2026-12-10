@@ -276,6 +276,8 @@ const AssetManagerFund = mongoose.model("AssetManagerFund", assetManagerFundSche
 const feeConfigSchema = new mongoose.Schema({
   key: { type: String, required: true, unique: true, default: "global" },
   administrationFeePct: { type: String, default: "" },
+  // Fixed BWP switch fee charged from the sixth switch per policy per calendar year; empty = not configured.
+  switchFee: { type: String, default: "" },
 }, { timestamps: true });
 const FeeConfig = mongoose.models.FeeConfig || mongoose.model("FeeConfig", feeConfigSchema, "feeconfigs");
 
@@ -414,6 +416,10 @@ const auditLogSchema = new mongoose.Schema({
       "INITIAL_UNITS_PURCHASED",
       "MARKET_PRICE_ADJUSTMENT_RECORDED",
       "SALARY_PAYMENT",
+      "FEE_CONFIG_UPDATED",
+      "FUND_SWITCH_RECORDED",
+      "SUPPORTING_DOCUMENT_UPLOADED",
+      "SUPPORTING_DOCUMENT_VIEWED",
     ],
     required: true
   },
@@ -1383,6 +1389,14 @@ require("./salaryPayment.cjs").registerSalaryPayment({
   PolicyMoneyMarketBatch, Quotes, holidays: null, isValidId: (id) => mongoose.Types.ObjectId.isValid(id),
 });
 
+// Fund switching: both legs, fee, yearly counter, signed form link and audit in one transaction.
+require("./fundSwitch.cjs").registerFundSwitch({
+  app, mongoose, authenticateToken, AuditLog, User, Organisation, requireRootOrgAccess, getPolicy: () => Policy,
+  AssetManager, AssetManagerFund, PolicyFunding, PolicyUnitPurchase, PolicyMarketAdjustment: mongoose.models.PolicyMarketAdjustment,
+  PolicyMonthlyBatch, PolicyInvestmentReturn: prudentialReturn.PolicyInvestmentReturn, PolicyInterestDeposit, PolicyMoneyMarketBatch,
+  PolicySalaryPayment, Valuation: FundValuation, FeeConfig,
+});
+
 /** GET /api/funding/access — read-only: tells the UI whether the signed-in user may manage funding. */
 app.get("/api/funding/access", authenticateToken, async (req, res) => {
   try {
@@ -1400,7 +1414,7 @@ app.get("/api/funding/access", authenticateToken, async (req, res) => {
 app.get("/api/fee-config", authenticateToken, async (req, res) => {
   try {
     const doc = await FeeConfig.findOne({ key: "global" }).lean();
-    res.json({ administrationFeePct: doc?.administrationFeePct || "" });
+    res.json({ administrationFeePct: doc?.administrationFeePct || "", switchFee: doc?.switchFee || "" });
   } catch (e) {
     console.error("Fetch fee config error:", e);
     res.status(500).json({ message: "Failed to fetch fee configuration" });
@@ -1415,18 +1429,24 @@ app.put("/api/fee-config", authenticateToken, async (req, res) => {
   if (s !== "" && (!/^\d{1,3}(\.\d{1,6})?$/.test(s) || Number(s) > 100)) {
     return res.status(400).json({ message: "Administration fee must be between 0 and 100 with up to 6 decimals" });
   }
+  const hasSwitchFee = req.body && Object.prototype.hasOwnProperty.call(req.body, "switchFee");
+  const switchFee = String(req.body?.switchFee ?? "").trim();
+  if (hasSwitchFee && switchFee !== "" && !/^\d{1,9}(\.\d{1,2})?$/.test(switchFee)) {
+    return res.status(400).json({ message: "Switch fee must be a BWP amount with up to 2 decimals" });
+  }
+  const hasAdminFee = req.body && Object.prototype.hasOwnProperty.call(req.body, "administrationFeePct");
 
   try {
     const doc = await FeeConfig.findOneAndUpdate(
       { key: "global" },
-      { $set: { administrationFeePct: s } },
+      { $set: { ...(hasAdminFee ? { administrationFeePct: s } : {}), ...(hasSwitchFee ? { switchFee } : {}) } },
       { upsert: true, new: true }
     );
     await logAudit({
       userId: req.user.userId, userEmail: req.user.email, userName: req.user.name,
       action: "FEE_CONFIG_UPDATED",
-      details: `Administration fee changed to ${s || "not set"}%`,
-      metadata: { administrationFeePct: s }, req,
+      details: [hasAdminFee && `Administration fee changed to ${s || "not set"}%`, hasSwitchFee && `Switch fee changed to ${switchFee ? `BWP ${switchFee}` : "not set"}`].filter(Boolean).join("; "),
+      metadata: { ...(hasAdminFee ? { administrationFeePct: s } : {}), ...(hasSwitchFee ? { switchFee } : {}) }, req,
     });
     res.json({ administrationFeePct: doc.administrationFeePct || "" });
   } catch (e) {

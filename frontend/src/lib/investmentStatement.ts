@@ -1,14 +1,19 @@
 /** Investment statement rows, built only from stored transaction records. No balances are recomputed here. */
 export type StatementEntryType =
   | "INITIAL_PURCHASE" | "MARKET_PRICE_ADJUSTMENT" | "FUNERAL_COVER_PREMIUM" | "ADMINISTRATION_FEE"
-  | "INVESTMENT_RETURN" | "SALARY_PAYMENT" | "MONTHLY_INTEREST" | "INTEREST_ON_DEPOSIT" | "OTHER"
+  | "INVESTMENT_RETURN" | "SALARY_PAYMENT" | "MONTHLY_INTEREST" | "INTEREST_ON_DEPOSIT" | "FUND_SWITCH_OUT" | "FUND_SWITCH_IN" | "SWITCH_FEE" | "OTHER"
 
 export const STATEMENT_DESCRIPTIONS: Record<StatementEntryType, string> = {
   INITIAL_PURCHASE: "Net Investment Amount", MARKET_PRICE_ADJUSTMENT: "Market Price Adjustment",
   FUNERAL_COVER_PREMIUM: "Funeral Cover Premium", ADMINISTRATION_FEE: "Administration Fee",
   INVESTMENT_RETURN: "Investment Return", SALARY_PAYMENT: "Salary Payment", MONTHLY_INTEREST: "Monthly Interest", OTHER: "Other",
-  INTEREST_ON_DEPOSIT: "Interest on Deposit",
+  INTEREST_ON_DEPOSIT: "Interest on Deposit", FUND_SWITCH_OUT: "Fund Switch Out", FUND_SWITCH_IN: "Fund Switch In", SWITCH_FEE: "Switch Fee",
 }
+
+/** A stored fund switch: each leg carries its own statement rows (optional market adjustment, switch, fee). */
+export interface StoredSwitchLeg { fundId: string; sequence: number; rows: { type: string; description: string; movement: string; units: string | null; unitPrice: string | null; closingBalance: string }[] }
+export interface StoredFundSwitchRows { effectiveDate: string; source: StoredSwitchLeg; destination: StoredSwitchLeg }
+const SWITCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", SWITCH_OUT: "FUND_SWITCH_OUT", SWITCH_IN: "FUND_SWITCH_IN", SWITCH_FEE: "SWITCH_FEE" }
 
 /** All numeric fields are exact decimal strings as stored; signed where they represent movements. */
 export interface StatementEntry {
@@ -31,7 +36,7 @@ export interface StoredMonthlyBatch { fundId: string; valuationDate: string; new
 const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE", MONTHLY_INTEREST: "MONTHLY_INTEREST" }
 
 /** Rows from stored records only. Market Price Adjustment rows leave Number of Units blank (Excel convention). */
-export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = [], deposits: StoredInterestDeposit[] = [], returns: StoredInvestmentReturn[] = [], salaries: StoredSalaryPayment[] = []): StatementEntry[] {
+export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = [], deposits: StoredInterestDeposit[] = [], returns: StoredInvestmentReturn[] = [], salaries: StoredSalaryPayment[] = [], switches: StoredFundSwitchRows[] = []): StatementEntry[] {
   if (!fundId) return []
   const rows: StatementEntry[] = [
     ...deposits.filter(d => d.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map(d => ({ type: "INTEREST_ON_DEPOSIT" as const,
@@ -52,6 +57,11 @@ export function buildStatement(purchases: StoredPurchase[], fundId: string | und
     // Investment Returns follow monthly processing on a shared date (listed after batches; the sort keeps that order).
     ...returns.filter((r) => r.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map((r) => ({ type: "INVESTMENT_RETURN" as const, date: r.valuationDate,
       description: STATEMENT_DESCRIPTIONS.INVESTMENT_RETURN, units: r.unitsAcquired, unitPrice: r.unitPrice, marketValue: r.investmentReturn, closingBalance: r.closingBalance })),
+    // Fund switches: the leg for this fund expands into its stored rows, in stored order.
+    ...switches.flatMap((sw) => [sw.source, sw.destination].filter((l) => l?.fundId === fundId).flatMap((l) => l.rows.map((r) => {
+      const type = SWITCH_TYPES[r.type] || "OTHER"
+      return { type, date: sw.effectiveDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.units, unitPrice: r.unitPrice, marketValue: r.movement, closingBalance: r.closingBalance, seq: l.sequence }
+    }))),
   ] as (StatementEntry & { seq?: number })[]
   // Chronological: date, then stored ledger sequence (when both rows have one), then listing order.
   return rows.map((e, i) => ({ e, i }))

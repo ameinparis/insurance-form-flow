@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 });
 const { getLedgerHeadModel, advanceLedgerHead } = require("./interestDeposit.cjs");
 const { str, read, fail } = require("./bulkShared.cjs");
+const switches = () => require("./fundSwitch.cjs");
 
 const MONEY = /^\d{1,13}(\.\d{1,2})?$/;
 const full = (v) => new Decimal(String(v)).toSignificantDigits(34).toFixed();
@@ -81,10 +82,12 @@ async function computeInvestmentReturn(deps, valuationDate, amountInput) {
   if (!isPrudential(fund)) throw fail(400, "NOT_PRUDENTIAL", "Investment returns are only available for Prudential funds");
   let allocations = {}; try { allocations = JSON.parse(policy.form?.portfolioAllocations || "{}"); } catch { allocations = {}; }
   const alloc = str(allocations?.[fid]).trim();
-  if (!/^\d+(\.\d+)?$/.test(alloc) || new Decimal(alloc).lte(0) || new Decimal(alloc).gt(100)) throw fail(422, "ALLOCATION_MISSING", "Approved allocation for this fund could not be read from the policy");
+  const legs = await switches().loadSwitchLegs(null, policy.id, fid, session);
+  const openedBySwitch = alloc === "" && legs.some((l) => l.side === "destination");
+  if (!openedBySwitch && (!/^\d+(\.\d+)?$/.test(alloc) || new Decimal(alloc).lte(0) || new Decimal(alloc).gt(100))) throw fail(422, "ALLOCATION_MISSING", "Approved allocation for this fund could not be read from the policy");
   const funding = await read(PolicyFunding.findOne({ policyId: policy.id }), session);
   if (funding?.status !== "confirmed") throw fail(409, "FUNDING_NOT_CONFIRMED", "Funds must be confirmed first");
-  const purchase = await read(PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: fid, type: "INITIAL" }), session);
+  const purchase = await read(PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: fid, type: "INITIAL" }), session) || switches().openingFromSwitch(legs);
   if (!purchase) throw fail(409, "NO_PURCHASE", "Initial units must be purchased first");
 
   const legacy = PolicyMarketAdjustment ? await read(PolicyMarketAdjustment.find({ policyId: policy.id, fundId: fid }), session) : [];
@@ -97,6 +100,7 @@ async function computeInvestmentReturn(deps, valuationDate, amountInput) {
     ...legacy.map((a) => ({ date: a.valuationDate, balance: str(a.newClosingBalance), sequence: a.sequence, kind: "adjustment", ref: `adjustment:${a._id || a.sequence}` })),
     ...batches.map((b) => ({ date: b.valuationDate, balance: str(b.rows[2].closingBalance), sequence: b.sequence, kind: "batch", ref: `batch:${b._id || b.sequence}` })),
     ...returns.map((r) => ({ date: r.valuationDate, balance: str(r.closingBalance), sequence: r.sequence, kind: "return", ref: `return:${r._id || r.sequence}` })),
+    ...legs.map((l) => ({ date: l.date, balance: l.balance, sequence: l.sequence, kind: "switch", ref: l.ref })),
   ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.sequence - b.sequence));
   const prior = candidates[candidates.length - 1];
   if (valuationDate < prior.date || (valuationDate === prior.date && prior.kind !== "batch"))
@@ -105,8 +109,8 @@ async function computeInvestmentReturn(deps, valuationDate, amountInput) {
   const valuation = await read(Valuation.findOne({ fundId: fid, valuationDate }), session);
   if (!valuation) throw fail(404, "PRICE_NOT_FOUND", `No unit price recorded for this fund on ${valuationDate}. Record it in Investment Managers first.`);
   const unitPrice = full(str(valuation.unitPrice));
-  const sequence = Math.max(0, head?.sequence || 0, ...legacy.map((a) => a.sequence || 0), ...batches.map((b) => b.sequence || 0), ...returns.map((r) => r.sequence || 0)) + 1;
-  const unitsBefore = storedUnitsHeld(purchase, batches, returns);
+  const sequence = Math.max(0, head?.sequence || 0, ...legacy.map((a) => a.sequence || 0), ...batches.map((b) => b.sequence || 0), ...returns.map((r) => r.sequence || 0), ...legs.map((l) => l.sequence || 0)) + 1;
+  const unitsBefore = new Decimal(storedUnitsHeld(purchase, batches, returns)).plus(switches().sumUnits(legs)).toSignificantDigits(34).toFixed();
   const previousClosingBalance = r2(prior.balance).toFixed(2);
   const calc = investmentReturnCalculation({ previousClosingBalance, unitsBefore, investmentReturn: amount, unitPrice });
   if (new Decimal(calc.closingBalance).lt(0)) throw fail(409, "NEGATIVE_BALANCE", "The resulting balance would be negative");

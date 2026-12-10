@@ -165,6 +165,11 @@ const App = () => (
                   <ClientDetail />
                 </Layout>
               } />
+              <Route path="/clients/:id/policies/:policyId/switch" element={
+                <Layout>
+                  <FundSwitching />
+                </Layout>
+              } />
               <Route path="/clients/:id/policies/:policyId/funds/:fundId" element={
                 <Layout>
                   <PortfolioTracking />

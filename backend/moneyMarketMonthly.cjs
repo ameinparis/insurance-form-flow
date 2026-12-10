@@ -84,7 +84,8 @@ async function computeMoneyMarketBatch(deps, valuationDate, interestAmount) {
   if (!DEC.test(premiumRaw)) throw error("Funeral premium not configured for this policy", 422, "FUNERAL_PREMIUM_MISSING");
   let allocations = {};
   try { allocations = JSON.parse(form.portfolioAllocations || "{}"); } catch { allocations = {}; }
-  const allocRaw = String(allocations?.[deps.fundId] ?? "").trim();
+  // A fund opened by a switch has no approved allocation: no premium is charged there (approved allocation never edited).
+  const allocRaw = String(allocations?.[deps.fundId] ?? "").trim() || (state.purchase?.openedBySwitch ? "0" : "");
   if (!DEC.test(allocRaw) || new Decimal(allocRaw).gt(100)) throw error("Approved allocation for this fund could not be read from the policy", 422, "ALLOCATION_MISSING");
   const feeConfig = deps.FeeConfig ? await read(deps.FeeConfig.findOne({ key: "global" }), deps.session) : null;
   const feeRaw = String(feeConfig?.administrationFeePct ?? "").trim();
@@ -93,7 +94,7 @@ async function computeMoneyMarketBatch(deps, valuationDate, interestAmount) {
   const inputs = { previousClosingBalance: state.previousClosingBalance, unitsBefore: state.unitsBefore, interestAmount: interest,
     funeralPremium: exact(premiumRaw).toFixed(), allocationPercent: exact(allocRaw).toFixed(), adminFeePercent: exact(feeRaw).toFixed() };
   const c = moneyMarketMonthlyCalculation(inputs);
-  if (new Decimal(c.closingBalance3).lt(0)) throw error("Deductions exceed the available balance; review before processing", 422, "NEGATIVE_BALANCE");
+  if (new Decimal(c.closingBalance3).lt(0)) throw error("Insufficient balance for allocated premium: deductions exceed the available balance. Flagged for administrator review; nothing was saved.", 422, "PREMIUM_EXCEPTION");
   const result = {
     policyId: deps.policy.id, fundId: deps.fundId, valuationDate, sequence: state.sequence, previousDate: state.prior.date,
     previousTransaction: state.prior.ref, unitPrice: MONEY_MARKET_PRICE, ...inputs,
