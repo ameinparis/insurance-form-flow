@@ -9,7 +9,7 @@
 
 ## Decisions needed before building
 1. Switch fee (decided): deducted from the source fund, out of the amount being switched out (net = switch amount − fee).
-2. Which allocation drives funeral premium splits after a switch.
+2. Funeral premium (decided): a switch triggers no funeral premium or administration fee deduction or recalculation. Later monthly processing keeps the approved allocation percentages. When a fund's balance cannot cover its allocated premium, monthly processing blocks that fund with an "Insufficient balance for allocated premium" exception for administrator review (shown on Portfolio Tracking and in the switch review as a warning). No automatic redistribution.
 3. Whether a switch can go into a fund the policy does not already hold.
 
 ## Proposed build (after answers)
