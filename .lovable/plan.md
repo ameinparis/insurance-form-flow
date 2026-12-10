@@ -70,3 +70,14 @@ Branch: checkpoint-salary-approval (staging only, no production). The sandbox is
 - New modules: backend/fundProcessing.cjs (eligibility + orchestration only), backend/salaryRun.cjs (run, lock, run records), PolicyProcessingExclusion, SalaryBankConfirmation, HolidayCalendar, AutomationSetting, ProcessingRun collections.
 - All writes reuse unitPurchase, monthlyProcessing, moneyMarketMonthly, prudentialReturn and salaryPayment and advance PolicyFundLedgerHead as today.
 - Scheduler entry: `node backend/jobs/runSalaries.cjs`, refuses to write unless AutomationSetting is enabled.
+
+## 5. Approved clarifications (folded into the phases)
+- Phase 1: initial Money Market purchase eligibility = confirmed funding + approved allocation + no previous opening investment; no existing holding required. Always BWP 1.00.
+- Phase 2 (Prudential): one fund-level price entry; preview eligible policies with Select All and exclusions; month-end confirmation creates Market Price Adjustment, Allocated Funeral Cover Premium and Administration Fee (0.0833%) via the existing monthly writer. Interim prices used for initial purchases or switches never trigger monthly fees.
+- Phase 3 (Money Market): fund-level Excel upload of client-specific Monthly Interest; preview and confirm Interest, Funeral Premium and Administration Fee (0.0833%) together using the existing methodology.
+- Prudential Investment Returns remain a separate upload and never trigger monthly fees.
+- Phase 4 (Salary): insufficient balance is skipped and flagged, no partial payments; automation stays off until tested and enabled.
+- New safeguard: at most one funeral premium and one administration fee per policy, fund and accounting month, regardless of transaction date or method (database-enforced accounting-month key, checked against existing history without altering it).
+- Investigate and fix the failing regression_safeguards test rather than removing it.
+- Deferred until client feedback: comprehensive Document Management, downloadable statements, Claims Management, further redesign. These go to roadmap.md.
+- Phase 5 ends with full regression and replica-set integration tests, then staging deployment for UAT. No production.
