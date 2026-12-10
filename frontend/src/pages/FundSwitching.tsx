@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -26,13 +27,20 @@ const Line = ({ label, value, strong }: { label: string; value: string; strong?:
     <span className="text-muted-foreground">{label}</span><span className={strong ? "font-semibold" : "font-medium"}>{value}</span>
   </div>
 )
+// Group only the integer part for display; leave the submitted decimal string unchanged.
+const formatAmountInput = (input: string) => {
+  const raw = input.replace(/,/g, "")
+  if (!/^\d*(\.\d*)?$/.test(raw)) return input
+  const [integer, fraction] = raw.split(".")
+  return integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",") + (fraction === undefined ? "" : `.${fraction}`)
+}
 const newKey = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}-key`)
 
 const LegRows = ({ leg }: { leg: SwitchLeg }) => (
   <div className="rounded-xl border border-border p-4">
     <p className="text-sm font-semibold">{leg.fundName}</p>
-    <Table className="mt-2">
-      <TableHeader><TableRow><TableHead>Description</TableHead><TableHead className="text-right">Units</TableHead><TableHead className="text-right">Market Value</TableHead><TableHead className="text-right">Closing Balance</TableHead></TableRow></TableHeader>
+    <Table className="mt-2 min-w-[560px]">
+      <TableHeader><TableRow><TableHead>Description</TableHead><TableHead className="text-right">Units</TableHead><TableHead className="text-right whitespace-nowrap">Market Value</TableHead><TableHead className="text-right whitespace-nowrap">Closing Balance</TableHead></TableRow></TableHeader>
       <TableBody>{leg.rows.map((r, i) => (
         <TableRow key={i}><TableCell className="whitespace-nowrap">{r.description}</TableCell>
           <TableCell className="text-right whitespace-nowrap">{r.units ? formatUnits(r.units) : "-"}</TableCell>
@@ -158,11 +166,11 @@ const FundSwitching = () => {
             <div className="grid gap-4 md:grid-cols-2">
               <div>
                 <Label>Switch by</Label>
-                <ToggleGroup type="single" value={mode} onValueChange={(v) => { if (v) { setMode(v as "AMOUNT" | "PERCENT"); reset() } }} className="mt-1 justify-start" disabled={!canManage}>
+                <ToggleGroup type="single" value={mode} onValueChange={(v) => { if (v) { setMode(v as "AMOUNT" | "PERCENT"); setValue(v === "AMOUNT" ? formatAmountInput(value) : value.replace(/,/g, "")); reset() } }} className="mt-1 justify-start" disabled={!canManage}>
                   <ToggleGroupItem value="AMOUNT" aria-label="Amount">Amount (BWP)</ToggleGroupItem>
                   <ToggleGroupItem value="PERCENT" aria-label="Percentage">Percentage</ToggleGroupItem>
                 </ToggleGroup>
-                <Input className="mt-2" inputMode="decimal" aria-label={mode === "AMOUNT" ? "Switch amount" : "Switch percentage"} placeholder={mode === "AMOUNT" ? "e.g. 10000.00" : "e.g. 25"} value={value} onChange={(e) => { setValue(e.target.value); reset() }} disabled={!canManage} />
+                <Input className="mt-2" inputMode="decimal" aria-label={mode === "AMOUNT" ? "Switch amount" : "Switch percentage"} placeholder={mode === "AMOUNT" ? "e.g. 10,000.00" : "e.g. 25"} value={value} onChange={(e) => { setValue(mode === "AMOUNT" ? formatAmountInput(e.target.value) : e.target.value); reset() }} disabled={!canManage} />
               </div>
               <div>
                 <Label htmlFor="switch-date">Effective Date</Label>
@@ -171,6 +179,15 @@ const FundSwitching = () => {
               </div>
             </div>
           </div>
+        <div className="rounded-xl border border-dashed border-border p-4">
+          <Label htmlFor="switch-form" className="font-semibold">Signed Fund Switching Form (required)</Label>
+          <p className="text-xs text-muted-foreground">PDF, JPG or PNG, up to 10 MB.</p>
+          <div className="mt-2 flex flex-wrap items-center gap-3">
+            <Input id="switch-form" type="file" accept="application/pdf,image/jpeg,image/png" className="max-w-sm" onChange={(e) => onFile(e.target.files?.[0])} disabled={!canManage || busy !== ""} />
+            {busy === "upload" && <Loader2 className="h-4 w-4 animate-spin" />}
+            {doc && <span className="flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400"><Upload className="h-4 w-4" />{doc.fileName} uploaded</span>}
+          </div>
+        </div>
           <Button className="w-full rounded-full" onClick={runPreview} disabled={!canManage || !sourceFundId || !destinationFundId || !value || !effectiveDate || busy !== ""}>
             {busy === "preview" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />} Preview Switch
           </Button>
@@ -193,8 +210,13 @@ const FundSwitching = () => {
         </div>
       </div>
 
-      {p && <div className={card} data-switch-review>
-        <div className="flex items-center gap-2"><ArrowRightLeft className="h-5 w-5 text-primary" /><h2 className="font-heading text-lg font-semibold">Review and Confirm</h2></div>
+      <Dialog open={!!p} onOpenChange={(open) => { if (!open && busy !== "confirm") reset() }}>
+        {p && <DialogContent className="flex w-[90vw] max-w-[1440px] max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-3xl sm:rounded-3xl bg-card p-0" onEscapeKeyDown={(e) => { if (busy === "confirm") e.preventDefault() }} onPointerDownOutside={(e) => { if (busy === "confirm") e.preventDefault() }}>
+          <DialogHeader className="shrink-0 border-b border-border px-6 py-5 pr-12 sm:px-8 sm:pr-12">
+            <DialogTitle className="flex items-center gap-2 font-heading text-xl"><ArrowRightLeft className="h-5 w-5 text-primary" />Review and Confirm</DialogTitle>
+            <DialogDescription>Review the switch figures and signed instruction before posting to both fund statements.</DialogDescription>
+          </DialogHeader>
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6 sm:px-8" data-switch-review>
         <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <div>
             <Line label="Effective date" value={formatDate(p.effectiveDate)} />
@@ -211,7 +233,8 @@ const FundSwitching = () => {
             {p.destination.opened && <p className="mt-2 text-xs text-muted-foreground">{p.destination.fundName} is not yet held; this switch opens its holding and statement.</p>}
           </div>
           <div>
-            <p className="text-sm font-semibold mb-2">Portfolio allocation by value</p>
+            <p className="text-sm font-semibold mb-2">Current Portfolio Distribution</p>
+            <p className="mb-3 text-xs text-muted-foreground">Distribution by investment value before and after this switch, not the original approved allocation.</p>
             <Table>
               <TableHeader><TableRow><TableHead>Fund</TableHead><TableHead className="text-right">Before</TableHead><TableHead className="text-right">After</TableHead></TableRow></TableHeader>
               <TableBody>{p.allocationAfter.map((a) => {
@@ -219,30 +242,34 @@ const FundSwitching = () => {
                 return <TableRow key={a.fundId}><TableCell>{a.fundName}</TableCell><TableCell className="text-right">{b ? `${b.percent}%` : "—"}</TableCell><TableCell className="text-right">{a.percent}%</TableCell></TableRow>
               })}</TableBody>
             </Table>
-            <p className="mt-2 text-xs text-muted-foreground">Approved allocation stays {approved || "as approved"} and continues to drive funeral premium splits.</p>
+            <p className="mt-2 text-xs text-muted-foreground">Original approved allocation (unchanged): {approved || "as approved"}. This continues to drive funeral premium splits.</p>
           </div>
         </div>
-        <div className="mt-4 grid gap-4 lg:grid-cols-2"><LegRows leg={p.source} /><LegRows leg={p.destination} /></div>
+        <div className="mt-6 space-y-4"><LegRows leg={p.source} /><LegRows leg={p.destination} /></div>
         {p.warnings.length > 0 && <div className="mt-4 space-y-2">{p.warnings.map((w) => (
           <p key={w.code + w.message} className="flex gap-2 rounded-xl border border-amber-500/50 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />{w.message}</p>
         ))}</div>}
-        <div className="mt-6 rounded-xl border border-dashed border-border p-4">
-          <Label htmlFor="switch-form" className="font-semibold">Signed Fund Switching Form (required)</Label>
-          <p className="text-xs text-muted-foreground">PDF, JPG or PNG, up to 10 MB.</p>
-          <div className="mt-2 flex flex-wrap items-center gap-3">
-            <Input id="switch-form" type="file" accept="application/pdf,image/jpeg,image/png" className="max-w-sm" onChange={(e) => onFile(e.target.files?.[0])} disabled={busy !== ""} />
-            {busy === "upload" && <Loader2 className="h-4 w-4 animate-spin" />}
-            {doc && <span className="flex items-center gap-1 text-sm text-emerald-700 dark:text-emerald-400"><Upload className="h-4 w-4" />{doc.fileName} uploaded</span>}
+        <div className="mt-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-xs text-muted-foreground">Signed Fund Switching Form</p>
+            <p className="mt-1 flex items-start gap-2 text-sm font-medium"><FileText className="h-4 w-4 shrink-0" /><span className="break-all">{doc?.fileName || "No signed form attached. Return to the form to upload it."}</span></p>
           </div>
+          {doc && <Button variant="outline" className="rounded-full" onClick={() => sw.openDocument(doc.id).catch((e) => setError(e.message))}><Eye className="h-4 w-4" />View document</Button>}
         </div>
         <label className="mt-4 flex items-start gap-3 text-sm">
           <Checkbox checked={agree} onCheckedChange={(v) => setAgree(v === true)} aria-label="Confirm switch" />
           I confirm these figures and that the client's signed instruction is attached.
         </label>
-        <Button className="mt-4 rounded-full" onClick={runConfirm} disabled={!agree || !doc || busy !== ""}>
+        {error && <p role="alert" className="mt-4 text-sm text-destructive">{error}</p>}
+          </div>
+          <div className="sticky bottom-0 flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-border bg-card px-6 py-4 sm:px-8">
+            <Button variant="outline" className="rounded-full" onClick={reset} disabled={busy !== ""}><ArrowLeft className="h-4 w-4" />Back</Button>
+        <Button className="rounded-full" onClick={runConfirm} disabled={!agree || !doc || busy !== ""}>
           {busy === "confirm" ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} {busy === "confirm" ? "Posting…" : "Confirm and Post Switch"}
         </Button>
-      </div>}
+          </div>
+        </DialogContent>}
+      </Dialog>
 
       <div className={card} data-switch-history>
         <h2 className="font-heading text-lg font-semibold">Switch History</h2>
