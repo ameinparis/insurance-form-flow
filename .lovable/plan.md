@@ -28,5 +28,20 @@
 5. UI: "Switch Funds" button on the Investment Portfolio card (admins, eligible policies only); dedicated route `/clients/:id/policies/:policyId/switch` with client/policy header, source/destination picks with balances and units, amount/% toggle, date picker, free-switch counter, review step with before/after allocation (approved allocation shown separately and unchanged), checkbox confirmation, then a completion summary. Uses the existing design system.
 6. Tests: pure calculation, fee counting across years, all guards, regression of existing writers, plus a real replica-set integration test (commands supplied if it cannot run here).
 
+## Additions approved
+### Signed Fund Switching Form (mandatory)
+- Current state: there is no separate secure document store; conversion documents are saved inline inside the policy form, and multer (memory) is used only for quote uploads. Inline storage would bloat policy reads, so the form is stored in a new `PolicySupportingDocument` collection (file bytes, type, size limit, SHA-256, policyId, category "FUND_SWITCH_FORM", uploadedBy, uploadedAt, status UPLOADED → LINKED, switchId).
+- Upload happens before confirmation (PDF/JPG/PNG, size-capped, Root/Super Admin). Confirm requires an UPLOADED document for the same policy; linking it to the switch ID happens inside the switch transaction. A failed confirm leaves the document UPLOADED and reusable.
+- All financial and portfolio queries read only metadata (file bytes excluded by projection). Bytes are served only by an authorised view endpoint (policy access check + audit), opened from Switch History.
+### Financial safeguards
+- Concurrency: the switch transaction claims both fund ledger heads and a per-policy-per-year switch counter document (atomic increment with expected value), so two concurrent switches cannot share a free switch or the same source balance; the loser gets a "changed, preview again" error.
+- Reconciliation: source debit = destination credit + fee, exactly in cents; tests assert both statements' closing balances and the fee row reconcile to the switch record.
+- Approved allocation in the policy form is never written.
+- Salary warning: when the source is Money Market and the remaining balance would be below the next scheduled salary amount, the review shows a flagged warning and the switch record stores the flag (not a block).
+- New holdings: tests confirm a switch-opened fund is included in the next Prudential / Money Market monthly batch, interest, returns, salary and bulk uploads.
+- Product eligibility: no rule is invented. The switch screen and the report list the current limitation (any Active Prudential or Money Market fund) for client confirmation.
+### Roadmap
+- Expand the Documents entry in roadmap.md into a full Document Management enhancement (policy documents, fund switching instructions, investment statements, banking documents, other supporting documents). Not implemented now.
+
 ## Not in scope
 No automation, no changes to existing staging transactions or approved allocations, no redesign of other screens, no deployment.
