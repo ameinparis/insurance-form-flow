@@ -8,10 +8,9 @@
 - Every writer requires an initial purchase for the fund, and orders by date + `PolicyFundLedgerHead` sequence.
 
 ## Decisions needed before building
-1. Which fund pays the switch fee (from the 6th switch).
+1. Switch fee (decided): deducted from the source fund, out of the amount being switched out (net = switch amount − fee).
 2. Which allocation drives funeral premium splits after a switch.
 3. Whether a switch can go into a fund the policy does not already hold.
-4. Whether the sixth+ fee comes off the switch amount or is an extra deduction from the source fund.
 
 ## Proposed build (after answers)
 1. Configuration: add `switchFeeAmount` and `freeSwitchesPerYear` (5) to Fee Configuration with the existing Administration edit/audit; switching blocks when the fee is blank.
