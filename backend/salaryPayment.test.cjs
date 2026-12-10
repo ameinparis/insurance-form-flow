@@ -57,6 +57,15 @@ test("missing configuration is never defaulted to zero or Monthly", () => {
   assert.deepEqual(c.missing, ["amount", "frequency"]);
 });
 
+test("a visible legacy amount with incomplete configuration means only frequency is missing", () => {
+  const { salaryConfigurationMessage } = require("./salaryPayment.cjs");
+  const c = resolveSalaryConfig({ form: { salaryAmount: "12500.00" } }, null);
+  assert.equal(c.amount, "12500.00"); assert.equal(c.frequency, null);
+  assert.deepEqual(c.missing, ["frequency"]);
+  assert.match(salaryConfigurationMessage(c), /recognised salary frequency/);
+  assert.match(salaryConfigurationMessage(c), /No value has been assumed/);
+});
+
 test("first salary is the calendar month after the initial purchase", () => {
   assert.equal(firstSalaryPeriod("2026-03-31"), "2026-04");
   assert.equal(firstSalaryPeriod("2026-12-05"), "2027-01");

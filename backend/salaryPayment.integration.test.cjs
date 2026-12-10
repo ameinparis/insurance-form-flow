@@ -45,7 +45,7 @@ before(async () => {
   const mm = await AssetManagerFund.create({ name: "Money Market Fund", type: "Money Market", assetManagerId: "am1" });
   const pru = await AssetManagerFund.create({ name: "Managed Prudential Fund", type: "Prudential", assetManagerId: "am1" });
   await Policy.create({ id: "POL-T1", clientId: "c1", status: "ACTIVE", quoteId: "Q1", annuitySelection: { livingFrequency: "monthly" },
-    form: { salaryAmount: "4000.00", salaryFrequency: "Monthly",
+    form: { fullName: "Test Client", salaryAmount: "4000.00", salaryFrequency: "Monthly",
       selectedFunds: JSON.stringify([{ id: String(pru._id), assetManagerId: "am1" }, { id: String(mm._id), assetManagerId: "am1" }]) } });
   await PolicyFunding.create({ policyId: "POL-T1", status: "confirmed", revision: 1, confirmedAt: new Date() });
   const D = (v) => mongoose.Types.Decimal128.fromString(v);
@@ -105,6 +105,7 @@ test("central run recovers missed months oldest first, skips and flags insuffici
   assert.equal(await M.PolicySalaryPayment.countDocuments({ policyId: "POL-T1" }), 5);
   const ov = await call("GET", "/api/salary-run/overview");
   assert.equal(ov.json.automation.enabled, false, "automation is off by default");
+  assert.equal(ov.json.rows.find((x) => x.policyId === "POL-T1")?.clientName, "Test Client");
   // Scheduled endpoint refuses without a token and writes nothing while disabled.
   const res = (s0) => { let status = 200, json; return { r: { status(s) { status = s; return this; }, json(j) { json = j; return this; } }, get: () => ({ status, json }) }; };
   const a = res(); await routes["POST /api/internal/salary-run"]({ headers: {} }, a.r); assert.equal(a.get().status, 401);

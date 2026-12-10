@@ -28,7 +28,7 @@ function makePolicy(id, status, net, funds) {
     portfolioAllocations: JSON.stringify(Object.fromEntries(funds.map((f) => [f.id, f.pct]))), reviewSnapshot: snap, portfolioReviewSnapshot: snap } };
 }
 
-function setup() {
+function setup({ fundType } = {}) {
   const policies = {
     P1: makePolicy("P1", "ACTIVE", "1000.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "25", amt: "250.00" }, { id: "fB", name: "Fund B", mgr: "M2", pct: "75", amt: "750.00" }]),
     PN: makePolicy("PN", "ACTIVE", "500.00", [{ id: "fA", name: "Fund A", mgr: "M1", pct: "100", amt: "500.00" }]),
@@ -49,7 +49,7 @@ function setup() {
   const h = createUnitPurchaseHandlers({ PolicyUnitPurchase, User, Organisation, requireRootOrgAccess,
     getPolicy: () => ({ findOne: (f) => q(f.status.$in.includes(policies[f.id]?.status) ? policies[f.id] : null) }),
     PolicyFunding: { findOne: ({ policyId }) => q(funding[policyId] || null) },
-    AssetManagerFund: { find: () => q([{ _id: "fA", assetManagerId: "m1" }, { _id: "fB", assetManagerId: "m2" }]) },
+    AssetManagerFund: { find: () => q([{ _id: "fA", assetManagerId: "m1", type: fundType }, { _id: "fB", assetManagerId: "m2" }]) },
     Valuation: { findOne: (f) => q(valuations.find((v) => v.fundId === f.fundId && v.valuationDate === f.valuationDate) || null) },
     logAudit: async (a) => audits.push(a),
   });
@@ -119,4 +119,15 @@ test("each fund is purchased independently; advisors can read purchases", async 
   const list = await s.list("advisor", "P1");
   assert.equal(list.code, 200); assert.equal(list.body.length, 1); assert.equal(list.body[0].fundId, "fB");
   assert.equal(list.body[0].status, "PURCHASED");
+});
+
+test("Money Market initial purchase confirms at fixed BWP 1.00 without any recorded valuation", async () => {
+  const s = setup({ fundType: "Money Market" });
+  const r = await s.confirm("rootAdmin", "P1", "fA", { confirmed: true, purchaseDate: "2026-02-02", approvedAmount: "250.00",
+    unitPrice: "1.000000", valuationId: "FIXED_MONEY_MARKET_1.00", valuationRevision: 0, inputHash: HASH });
+  assert.equal(r.code, 201, JSON.stringify(r.body));
+  assert.equal(s.purchases.length, 1);
+  assert.equal(s.purchases[0].units, "250"); assert.equal(s.purchases[0].unitPrice, "1.000000");
+  assert.equal(s.purchases[0].valuationId, "FIXED_MONEY_MARKET_1.00");
+  assert.equal(s.audits.length, 1); assert.ok(s.unchanged());
 });

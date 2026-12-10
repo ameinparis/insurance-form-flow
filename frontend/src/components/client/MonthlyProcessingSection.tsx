@@ -7,7 +7,8 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Row } from "@/components/client/PurchasePreviewSection"
-import { batchRowUnitPrice, formatDate, formatMoney, formatPrice, formatUnits } from "@/lib/investmentStatement"
+import { batchRowUnitPrice, batchRowUnits, formatDate, formatMoney, formatPrice, formatUnits } from "@/lib/investmentStatement"
+import { isFutureMonthlyDate } from "@/lib/botswanaDate"
 import type { MonthlyBatch } from "@/hooks/useMonthlyProcessing"
 
 const pct = (v: string) => `${v}%`
@@ -22,7 +23,7 @@ const Rows = ({ d }: { d: MonthlyBatch }) => (
       <TableRow key={r.type}>
         <TableCell className="whitespace-nowrap">{formatDate(d.valuationDate)}</TableCell>
         <TableCell className="whitespace-nowrap">{r.description}</TableCell>
-        <TableCell className="text-right">{r.type === "ADMIN_FEE" && d.adminFeeUnits ? formatUnits(d.adminFeeUnits) : "-"}</TableCell>
+        <TableCell className="text-right">{batchRowUnits(d, r.type) ? formatUnits(batchRowUnits(d, r.type)!) : "-"}</TableCell>
         <TableCell className="text-right whitespace-nowrap">{formatPrice(batchRowUnitPrice(d, r.type))}</TableCell>
         <TableCell className="text-right whitespace-nowrap">{formatMoney(r.movement)}</TableCell>
         <TableCell className="text-right whitespace-nowrap font-semibold">{formatMoney(r.closingBalance)}</TableCell>
@@ -45,6 +46,7 @@ export const MonthlyProcessingSection = ({ fundId, preview, confirm }: {
   const [ticked, setTicked] = useState(false)
   const [saving, setSaving] = useState(false)
   const [confirmError, setConfirmError] = useState("")
+  const futureDate = isFutureMonthlyDate(date)
 
   const run = async () => {
     setLoading(true); setError(""); setData(null)
@@ -83,10 +85,11 @@ export const MonthlyProcessingSection = ({ fundId, preview, confirm }: {
         <Button onClick={run} disabled={!date || loading} className="rounded-full">{loading && <Loader2 className="h-4 w-4 animate-spin" />} Preview Monthly Processing</Button>
       </div>
       {error && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      {futureDate && <p className="mt-3 text-sm text-muted-foreground">Future-dated previews are available, but confirmation is blocked until the valuation date.</p>}
       {data && inputs && <div className="mt-4 space-y-4">
         <div className="max-w-xl">{inputs.map(([l, v]) => <Row key={l} label={l} value={v} />)}</div>
         <Rows d={data} />
-        <Button className="rounded-full" onClick={() => { setTicked(false); setConfirmError(""); setOpen(true) }}>Confirm Monthly Processing</Button>
+        <Button className="rounded-full" disabled={futureDate} onClick={() => { setTicked(false); setConfirmError(""); setOpen(true) }}>Confirm Monthly Processing</Button>
       </div>}
       {data && <Dialog open={open} onOpenChange={(o) => !saving && setOpen(o)}>
         <DialogContent className="max-w-3xl">

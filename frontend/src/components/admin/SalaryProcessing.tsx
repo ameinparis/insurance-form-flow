@@ -51,7 +51,7 @@ export default function SalaryProcessing() {
     </header>
     {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     <dl className="grid gap-4 sm:grid-cols-4">
-      {[["Policies", data.rows.length], ["Due now", due], ["Last run paid", lastRun?.counts.paid ?? "—"], ["Last run flagged", lastRun ? lastRun.counts.skipped + lastRun.counts.failed : "—"]].map(([k, v]) =>
+      {[["Policies", data.rows.length], ["Due now", due], ["Last run processed", lastRun?.counts.paid ?? "—"], ["Last run flagged", lastRun ? lastRun.counts.skipped + lastRun.counts.failed : "—"]].map(([k, v]) =>
         <div key={String(k)} className="rounded-xl border border-border p-4"><dt className="text-xs text-muted-foreground">{k}</dt><dd className="mt-1 text-2xl font-semibold tabular-nums">{v}</dd></div>)}
     </dl>
     {flagged.length > 0 && <section className="rounded-xl border border-destructive/40 p-4 space-y-2"><h4 className="font-medium">Flagged in the last run</h4>

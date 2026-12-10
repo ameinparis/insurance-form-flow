@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog"
 import { BULK_KINDS, bulkRequest, chunk, downloadResults, downloadTemplate, parseBulkSheet, type BulkKind, type BulkRow } from "@/lib/moneyMarketBulk"
 import { formatPrice, formatUnits } from "@/lib/investmentStatement"
+import { isFutureMonthlyDate } from "@/lib/botswanaDate"
 
 const bwp = (v?: string) => v == null || v === "" ? "—" : `BWP ${Number(v).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const tone: Record<BulkRow["status"], string> = { PENDING: "secondary", INVALID: "destructive", VALID: "default", PROCESSED: "default", SKIPPED: "secondary", FAILED: "destructive" }
@@ -78,6 +79,7 @@ export function MoneyMarketBulkUploadDialog({ open, onClose, fundId, fundName, m
 
   const count = (s: BulkRow["status"]) => rows.filter((r) => r.status === s).length
   const showMoney = stage !== "select"
+  const futureMonthlyDate = !isReturn && isFutureMonthlyDate(date)
 
   return <Dialog open={open} onOpenChange={(o) => { if (!o) close() }}>
     <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto">
@@ -130,10 +132,11 @@ export function MoneyMarketBulkUploadDialog({ open, onClose, fundId, fundName, m
       </div>}
 
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {futureMonthlyDate && <p className="text-sm text-muted-foreground">Future-dated previews are available, but monthly confirmation is blocked until the valuation date.</p>}
       <DialogFooter className="gap-2">
         {stage === "results" && <Button variant="outline" onClick={() => downloadResults(fundName, date, rows, summaryNote || undefined, kind)}><Download />Download results</Button>}
         {stage === "preview" && <Button variant="outline" disabled={busy} onClick={reset}>Start over</Button>}
-        {stage === "preview" && <Button disabled={busy || !confirmed || count("VALID") === 0} onClick={() => void process()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload />}{busy ? "Processing…" : "Process valid records"}</Button>}
+        {stage === "preview" && <Button disabled={busy || futureMonthlyDate || !confirmed || count("VALID") === 0} onClick={() => void process()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload />}{busy ? "Processing…" : "Process valid records"}</Button>}
         <Button variant="secondary" disabled={busy} onClick={close}>{stage === "results" ? "Done" : "Cancel"}</Button>
       </DialogFooter>
     </DialogContent>

@@ -30,6 +30,7 @@ import { AssignApproverDialog } from "@/components/policy/AssignApproverDialog"
 import type { Fund } from "@/components/admin/assetManagerModel"
 import { PolicyReviewContent } from "@/components/policy/PolicyReviewContent"
 import { buildPortfolioReview, readDraftInvestment, retainFundManager, type PolicyReviewSnapshot } from "@/components/policy/policyReview"
+import { salaryPersistenceFields } from "@/lib/policySalary"
 
 const STEPS: string[] = [
   "Policyholder Details",
@@ -359,8 +360,7 @@ const ConvertToPolicy = () => {
       ongoingAdvisoryFee: advisoryOn ? ongoingAdvisoryFeeAmount.toFixed(2) : "",
       ongoingAdvisoryFeeAmount: ongoingAdvisoryFeeAmount.toFixed(2),
       netInvestment: netInvestment.toFixed(2),
-      salaryAmount: reviewedSalary != null && Number.isFinite(reviewedSalary) ? reviewedSalary.toFixed(2) : "",
-      salaryFrequency: livingFrequency ? ((livingFrequency).toLowerCase().startsWith("annual") ? "Annual" : "Monthly") : "",
+      ...salaryPersistenceFields(reviewedSalary, livingFrequency),
       selectedFunds: JSON.stringify(selectedFunds),
       reviewSnapshot: JSON.stringify(buildReviewSnapshot()),
       portfolioReviewSnapshot: JSON.stringify({ version: 1, sections: [buildPortfolioSnapshot()] }),

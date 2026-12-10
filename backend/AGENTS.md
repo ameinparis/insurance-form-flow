@@ -11,3 +11,5 @@
 - Fund-level Prudential month-end processing (backend/fundProcessing.cjs) invokes the per-policy monthly preview/confirm handlers in-process and never calculates, so central and individual processing cannot diverge; exclusions are append-only with a reason.
 - Monthly batches (Prudential and Money Market) carry accountingMonth with a partial unique index plus a same-month check, so funeral premium and admin fee can be charged once per policy/fund/month; legacy rows without the key are untouched.
 - Money Market initial purchases pin the fixed price with valuationId FIXED_MONEY_MARKET_1.00 instead of requiring a recorded valuation.
+- Shared Botswana calendar-date guards live in backend/transactionDates.cjs and apply only when confirming Prudential or Money Market monthly transactions (individual, central or bulk); future previews remain available and no calculation or historical record changes.
+- Salary and central month-end tables read the conversion's form.fullName through bulkShared.policyClientName; newly converted policies serialize the reviewed salary amount and frequency without defaults, while legacy incomplete policies retain their exception.

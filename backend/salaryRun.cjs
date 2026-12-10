@@ -7,6 +7,7 @@
  * never touches the investment ledger. Scheduled runs write nothing unless automation is enabled.
  */
 const crypto = require('node:crypto')
+const { policyClientName } = require('./bulkShared.cjs')
 
 const MAX_PERIODS_PER_POLICY = 24
 
@@ -111,7 +112,7 @@ function registerSalaryRun({ app, mongoose, authenticateToken, AuditLog, require
         const { config, schedule } = await scheduleFor(p)
         const last = await Model.findOne({ policyId: p.id }).sort({ period: -1 }).lean()
         const due = schedule.status === 'scheduled' && isSalaryDue(schedule.nextScheduledDate, today)
-        rows.push({ policyId: p.id, clientId: p.clientId, policyNumber: p.form?.policyNumber || p.id, clientName: [p.form?.firstName, p.form?.surname].filter(Boolean).join(' '),
+        rows.push({ policyId: p.id, clientId: p.clientId, policyNumber: p.form?.policyNumber || p.id, clientName: policyClientName(p),
           amount: config.amount, frequency: config.frequency, scheduleStatus: schedule.status, message: schedule.message || null,
           nextPeriod: schedule.nextPeriod || null, nextScheduledDate: schedule.nextScheduledDate || null, due,
           lastPayment: last ? view(last) : null })

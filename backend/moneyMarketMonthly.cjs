@@ -9,6 +9,7 @@ const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 });
 const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
+const { isFutureMonthlyDate, FUTURE_MONTHLY_MESSAGE } = require("./transactionDates.cjs");
 const { MONEY_MARKET_PRICE } = require("./moneyMarket.cjs");
 const { resolveInterestState, getLedgerHeadModel, advanceLedgerHead, exact } = require("./interestDeposit.cjs");
 
@@ -131,6 +132,7 @@ function createMoneyMarketMonthlyHandlers({ User, Organisation, requireRootOrgAc
     const actor = await requireFundingManager(req, res); if (!actor) return;
     const access = await requireInvestmentPolicyAccess(req, res); if (!access) return;
     if (req.body?.confirmed !== true) return res.status(400).json({ code: "NOT_CONFIRMED", message: "Tick the confirmation before processing the month" });
+    if (isFutureMonthlyDate(req.body?.valuationDate)) return sendError(res, error(FUTURE_MONTHLY_MESSAGE, 409, "FUTURE_DATE"));
     try {
       const result = await persist(async (session) => {
         const policy = await read(getPolicy().findOne({ id: access.policy.id }), session);

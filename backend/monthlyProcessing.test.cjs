@@ -128,6 +128,16 @@ test("funeral premium units = -premium / new price, full precision, reduce units
   assert.ok(c.unitsHeldAfter.startsWith("442269.14574970"));
   assert.equal(c.marketAdjustment, "10003.72"); // MA uses units before the deduction
 });
+test("future Prudential previews remain available but confirmation writes nothing", async () => {
+  const s = setup();
+  s.valuations.push({ _id: "future", fundId: "fA", valuationDate: "2099-01-31", unitPrice: "2.5", revision: 1 });
+  const p = await s.preview("rootAdmin", "2099-01-31");
+  assert.equal(p.code, 200);
+  const r = await s.confirm("rootAdmin", { ...p.body, confirmed: true });
+  assert.equal(r.code, 409); assert.equal(r.body.code, "FUTURE_DATE");
+  assert.equal(s.batches.length, 0); assert.equal(s.audits.length, 0);
+});
+
 test("a second Prudential monthly batch in the same accounting month is blocked (no duplicate premium/fee)", async () => {
   const s = setup();
   s.valuations.unshift({ _id: "v0", fundId: "fA", valuationDate: "2026-02-10", unitPrice: "2.5", revision: 1 });

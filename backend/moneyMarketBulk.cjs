@@ -9,6 +9,7 @@ const { createFundingGuard } = require("./fundingAccess.cjs");
 const { isMoneyMarket } = require("./moneyMarket.cjs");
 const { computeMoneyMarketBatch, validateMonthlyInterest } = require("./moneyMarketMonthly.cjs");
 const { validateDate } = require("./fundValuations.cjs");
+const { isFutureMonthlyDate, FUTURE_MONTHLY_MESSAGE } = require("./transactionDates.cjs");
 
 const { MAX_ROWS, MAX_CHUNK, str, npol, read, fail, parseBulkRows, checkChunkSize, matchPolicyRow, findPoliciesByNumber } = require("./bulkShared.cjs");
 const REF = /^[0-9a-f-]{36}$/;
@@ -83,6 +84,7 @@ function createMoneyMarketBulkHandlers({ User, Organisation, getPolicy, AssetMan
     try {
       const fundId = req.params.fundId; await loadFund(fundId); checkDate(req.body?.valuationDate);
       if (req.body?.confirmed !== true) throw fail(400, "NOT_CONFIRMED", "Tick the confirmation before processing");
+      if (isFutureMonthlyDate(req.body?.valuationDate)) throw fail(409, "FUTURE_DATE", FUTURE_MONTHLY_MESSAGE);
       if (!REF.test(str(req.body?.uploadRef))) throw fail(400, "INVALID_REF", "Upload reference is missing; upload the file again");
       const input = Array.isArray(req.body?.rows) ? req.body.rows : [];
       const rows = checkChunk(input).map((r, i) => ({ ...r, inputHash: str(input[i]?.inputHash) }));

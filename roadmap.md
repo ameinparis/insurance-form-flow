@@ -5,6 +5,9 @@
 - Decide reconciliation of Luba's early January 2027 salary (it blocks December month-end processing); recommended: audited salary reversal record.
 
 ## Operational automation (before client UAT)
+- [x] Verified newly converted policies persist the reviewed salary amount and frequency; legacy POL-2026-422516 remains an exception with no fallback or record modification.
+- [x] Local UAT corrections: full client names and name search, single BWP price label, Last run processed, statement-consistent funeral units, and Botswana-date confirmation guards for individual/central/bulk monthly processing.
+- [x] Verified fixed-price Money Market purchase confirmation without a valuation, Excel upload regressions and central exclusion persistence; all backend and frontend automated tests pass, including replica-set integration.
 - [x] Money Market initial purchases always use BWP 1.00; no manual price needed.
 - [x] Fund-level Prudential month-end processing (preview, select all eligible, exclusions with reasons) through the existing per-policy writer.
 - [x] One funeral premium and administration fee per policy, fund and accounting month, whatever the date or method.

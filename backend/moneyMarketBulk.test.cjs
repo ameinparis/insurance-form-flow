@@ -144,6 +144,17 @@ test("summary audit counts committed records, is idempotent, and its failure lea
   assert.equal(bad.code, 503); assert.equal(f.mm.length, 1);
 });
 
+test("future bulk previews remain available but confirmation saves no monthly records", async () => {
+  const s = setup();
+  const future = "2099-02-01";
+  const v = await call(s.h, "validate", "root", { valuationDate: future, rows: [file[0]] });
+  const p = await call(s.h, "preview", "root", { valuationDate: future, rows: v.body.rows });
+  assert.equal(p.code, 200); assert.equal(p.body.rows[0].status, "VALID");
+  const c = await call(s.h, "confirm", "root", { valuationDate: future, uploadRef: v.body.uploadRef, confirmed: true, rows: p.body.rows });
+  assert.equal(c.code, 409); assert.equal(c.body.code, "FUTURE_DATE");
+  assert.equal(s.mm.length, 0); assert.equal(s.audits.length, 0);
+});
+
 test("bulk audit action is registered in the AuditLog schema", () => {
   const src = fs.readFileSync(__dirname + "/server.js", "utf8");
   const enumBlock = src.slice(src.indexOf("const auditLogSchema"), src.indexOf("required: true", src.indexOf("const auditLogSchema")));

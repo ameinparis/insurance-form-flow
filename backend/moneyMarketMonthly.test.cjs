@@ -71,6 +71,19 @@ test("only funding managers can preview/confirm; stale previews are rejected; no
   const ok = await call("confirm", "root", { valuationDate: "2026-02-01", interestAmount: "1", inputHash: p.body.inputHash, confirmed: true });
   assert.equal(ok.code, 201); assert.equal(saved.length, 1);
 });
+test("future individual Money Market preview is allowed but confirmation is blocked", async () => {
+  const s = setup(); const saved = [];
+  const persist = async (fn) => { const r = await fn(); saved.push(r); return r; };
+  const h = createMoneyMarketMonthlyHandlers({ ...s.deps, policy: undefined, User, Organisation, requireRootOrgAccess: async () => true,
+    getPolicy: () => ({ findOne: () => q(s.policy) }), persist });
+  const call = async (name, body) => { const res = { code: 200, status(v) { this.code = v; return this; }, json(v) { this.body = v; return this; } };
+    await h[name]({ user: { userId: "root" }, params: { policyId: "p1", fundId: "f1" }, body, headers: {} }, res); return res; };
+  const p = await call("preview", { valuationDate: "2099-02-01", interestAmount: "1" });
+  assert.equal(p.code, 200);
+  const c = await call("confirm", { valuationDate: "2099-02-01", interestAmount: "1", inputHash: p.body.inputHash, confirmed: true });
+  assert.equal(c.code, 409); assert.equal(c.body.code, "FUTURE_DATE"); assert.equal(saved.length, 0);
+});
+
 test("Prudential monthly processing still rejects Money Market funds", async () => {
   const s = setup();
   const r = await computeMonthlyBatch({ policy: s.policy, fundId: "f1", date: "2026-02-01", PolicyFunding: s.deps.PolicyFunding,

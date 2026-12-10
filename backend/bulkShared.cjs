@@ -34,12 +34,18 @@ function checkChunkSize(rows) {
   if (rows.length > MAX_CHUNK) throw fail(413, "CHUNK_TOO_LARGE", `Send at most ${MAX_CHUNK} rows per request`);
 }
 
+/** The conversion wizard stores the client name in form.fullName. */
+function policyClientName(policy) {
+  return str(policy?.form?.fullName).trim() || [policy?.form?.firstName, policy?.form?.surname].filter(Boolean).join(" ").trim();
+}
+
 /** Resolve a pending row to its policy, or a reason. */
 function matchPolicyRow(row, policy, fundId) {
   if (!policy) return "Policy number not found";
   let selected; try { selected = JSON.parse(policy.form?.selectedFunds || "[]"); } catch { selected = []; }
   if (!Array.isArray(selected) || !selected.some((f) => String(f?.id) === fundId)) return "Policy is not invested in this fund";
-  if (norm(policy.form?.fullName) !== norm(row.clientName)) return `Client name does not match the policy (${policy.form?.fullName || "no name saved"})`;
+  const clientName = policyClientName(policy);
+  if (norm(clientName) !== norm(row.clientName)) return `Client name does not match the policy (${clientName || "no name saved"})`;
   return null;
 }
 
@@ -49,4 +55,4 @@ async function findPoliciesByNumber(getPolicy, rows, session) {
   return new Map(list.map((p) => [npol(p.form?.policyNumber), p]));
 }
 
-module.exports = { MAX_ROWS, MAX_CHUNK, str, norm, npol, read, fail, parseBulkRows, checkChunkSize, matchPolicyRow, findPoliciesByNumber };
+module.exports = { MAX_ROWS, MAX_CHUNK, str, norm, npol, read, fail, policyClientName, parseBulkRows, checkChunkSize, matchPolicyRow, findPoliciesByNumber };

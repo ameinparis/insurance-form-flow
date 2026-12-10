@@ -73,6 +73,13 @@ function resolveSalaryConfig(policy, quote) {
   return { amount, frequency, amountSource, missing }
 }
 
+function salaryConfigurationMessage(config) {
+  const missing = []
+  if (config.missing.includes('amount')) missing.push('the salary amount')
+  if (config.missing.includes('frequency')) missing.push('a recognised salary frequency')
+  return `Salary configuration is incomplete: ${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} missing. No value has been assumed.`
+}
+
 /** First recurring salary period: the calendar month after the initial Money Market purchase. */
 function firstSalaryPeriod(purchaseDate) {
   const [y, m] = String(purchaseDate).slice(0, 7).split('-').map(Number)
@@ -151,7 +158,7 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
 
   const buildSchedule = async (policy, config, mm, historyRows) => {
     if (config.frequency === 'Annual') return { status: 'pending-rules', message: 'Annual salary processing is not yet available; business rules are pending confirmation.' }
-    if (config.missing.length) return { status: 'not-configured', message: 'Salary configuration is incomplete for this policy.' }
+    if (config.missing.length) return { status: 'not-configured', message: salaryConfigurationMessage(config) }
     if (!mm) return { status: 'no-money-market', message: 'Salary is paid only from the Money Market Fund, which is not part of this policy.' }
     const purchase = await PolicyUnitPurchase.findOne({ policyId: policy.id, fundId: mm.id, type: 'INITIAL' }).lean()
     if (!purchase?.purchaseDate) return { status: 'awaiting-purchase', message: 'The first salary is scheduled after the initial Money Market unit purchase.' }
@@ -248,4 +255,4 @@ function registerSalaryPayment({ app, mongoose, authenticateToken, AuditLog, Use
     Model, loadQuote, findMoneyMarketFund, buildSchedule, paySalaryPeriod, view, resolveSalaryConfig, todayInBotswana, isSalaryDue })
 }
 
-module.exports = { todayInBotswana, isSalaryDue, calculateSalaryPaymentDate, getSalaryPaymentModel, registerSalaryPayment, resolveSalaryConfig, firstSalaryPeriod, nextUnpaidPeriod, normaliseFrequency, DEFAULT_BOTSWANA_HOLIDAYS }
+module.exports = { todayInBotswana, isSalaryDue, calculateSalaryPaymentDate, getSalaryPaymentModel, registerSalaryPayment, resolveSalaryConfig, salaryConfigurationMessage, firstSalaryPeriod, nextUnpaidPeriod, normaliseFrequency, DEFAULT_BOTSWANA_HOLIDAYS }

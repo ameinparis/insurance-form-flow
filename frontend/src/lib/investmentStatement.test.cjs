@@ -68,6 +68,14 @@ test("legacy market adjustment row also shows price movement", () => {
   assert.equal(m.exports.roundDecimal(r[0].unitPrice, 6), "0.022600")
 })
 
+test("preview and statement share stored funeral and administration fee units", () => {
+  const { batchRowUnits } = m.exports
+  const b = { interestUnits: "5", funeralUnits: "-4.512635379061371", adminFeeUnits: "-0.87" }
+  assert.equal(batchRowUnits(b, "FUNERAL_PREMIUM"), "-4.512635379061371")
+  assert.equal(batchRowUnits(b, "ADMIN_FEE"), "-0.87")
+  assert.equal(batchRowUnits(b, "MARKET_ADJUSTMENT"), null)
+})
+
 test("funeral row shows stored units; fee and market rows blank; legacy batch blank", () => {
   const rows = [{ type: "MARKET_ADJUSTMENT", description: "M", movement: "1", closingBalance: "1" }, { type: "FUNERAL_PREMIUM", description: "F", movement: "-14.00", closingBalance: "1" }, { type: "ADMIN_FEE", description: "A", movement: "-1", closingBalance: "1" }]
   const s = buildStatement([], "f1", [], [{ fundId: "f1", valuationDate: "2026-06-30", newUnitPrice: "3.1024", previousUnitPrice: "3.0798", funeralUnits: "-4.512635379061371", unitsHeldAfter: "442637.8667", rows }])

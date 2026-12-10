@@ -4,6 +4,9 @@
  * duplicates, same-month premium/fee, ordering, exact-date price) and audit are identical to individual
  * processing. Exclusions are append-only records with a reason; an excluded policy stays processable later.
  */
+const { policyClientName } = require("./bulkShared.cjs");
+const { isFutureMonthlyDate, FUTURE_MONTHLY_MESSAGE } = require("./transactionDates.cjs");
+
 const MAX_POLICIES = 2000;
 
 function getExclusionModel(mongoose) {
@@ -30,7 +33,7 @@ async function candidatePolicies({ getPolicy, PolicyFundSwitch, fundId }) {
   if (PolicyFundSwitch) for (const id of await PolicyFundSwitch.distinct("policyId", { "destination.fundId": String(fundId) })) ids.add(id);
   const esc = String(fundId).replace(/[^0-9a-fA-F]/g, "");
   const policies = await getPolicy().find({ status: "ACTIVE", $or: [{ "form.selectedFunds": { $regex: esc } }, { id: { $in: [...ids] } }] })
-    .select("id clientId status form.policyNumber form.firstName form.surname form.selectedFunds").limit(MAX_POLICIES).lean();
+    .select("id clientId status form.policyNumber form.fullName form.firstName form.surname form.selectedFunds").limit(MAX_POLICIES).lean();
   return policies;
 }
 
@@ -46,7 +49,7 @@ function registerFundProcessing({ app, mongoose, authenticateToken, requireFundi
     return fund;
   };
   const label = (p) => ({ policyId: p.id, clientId: p.clientId, policyNumber: p.form?.policyNumber || p.id,
-    clientName: [p.form?.firstName, p.form?.surname].filter(Boolean).join(" ") });
+    clientName: policyClientName(p) });
 
   app.get(`${base}/preview`, authenticateToken, async (req, res) => {
     const actor = await requireFundingManager(req, res); if (!actor) return;
@@ -74,6 +77,7 @@ function registerFundProcessing({ app, mongoose, authenticateToken, requireFundi
     if (b.confirmed !== true) return res.status(400).json({ code: "NOT_CONFIRMED", message: "Tick the confirmation before processing" });
     const date = String(b.valuationDate || "");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ code: "INVALID_DATE", message: "Select a valid valuation date" });
+    if (isFutureMonthlyDate(date)) return res.status(409).json({ code: "FUTURE_DATE", message: FUTURE_MONTHLY_MESSAGE });
     const items = Array.isArray(b.items) ? b.items.slice(0, MAX_POLICIES) : [];
     const exclusions = Array.isArray(b.exclusions) ? b.exclusions.slice(0, MAX_POLICIES) : [];
     if (exclusions.some((x) => !String(x?.reason || "").trim())) return res.status(400).json({ code: "REASON_REQUIRED", message: "Give a reason for every excluded policy" });

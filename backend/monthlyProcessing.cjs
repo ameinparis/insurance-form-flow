@@ -10,6 +10,7 @@ const crypto = require("node:crypto");
 const { createInvestmentGuards } = require("./investmentAccess.cjs");
 const { createFundingGuard } = require("./fundingAccess.cjs");
 const { validateDate } = require("./fundValuations.cjs");
+const { isFutureMonthlyDate, FUTURE_MONTHLY_MESSAGE } = require("./transactionDates.cjs");
 const { isMoneyMarket } = require("./moneyMarket.cjs");
 const Decimal = require("decimal.js").clone({ precision: 80, rounding: 4 });
 
@@ -188,6 +189,7 @@ function createMonthlyProcessingHandlers({ PolicyMonthlyBatch, PolicyInvestmentR
     const b = req.body || {};
     if (b.confirmed !== true) return res.status(400).json({ code: "NOT_CONFIRMED", message: "Tick the confirmation before processing the month" });
     let date; try { date = validateDate(b.valuationDate); } catch { return badDate(res); }
+    if (isFutureMonthlyDate(date)) return res.status(409).json({ code: "FUTURE_DATE", message: FUTURE_MONTHLY_MESSAGE });
     try {
       const policy = access.policy;
       const r = await computeMonthlyBatch({ policy, fundId: req.params.fundId, date, ...deps });

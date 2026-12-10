@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { adminRequest } from "@/lib/adminRequest"
 import { formatUnitPrice } from "./unitPrice"
+import { isFutureMonthlyDate } from "@/lib/botswanaDate"
 
 interface PreviewRow {
   policyId: string; policyNumber: string; clientName: string; eligible: boolean; reason: string | null
@@ -30,6 +31,7 @@ export function MonthEndProcessingDialog({ fundId, fundName, prices, onClose }: 
   const [results, setResults] = useState<Result[] | null>(null)
   const base = `/funds/${encodeURIComponent(fundId)}/monthly-processing`
   const price = prices.find((p) => p.valuationDate === date)
+  const futureDate = isFutureMonthlyDate(date)
 
   const preview = async () => {
     setBusy(true); setError(""); setResults(null); setConfirmed(false)
@@ -65,10 +67,11 @@ export function MonthEndProcessingDialog({ fundId, fundName, prices, onClose }: 
         <div className="flex flex-wrap items-end gap-3">
           <div className="space-y-2"><Label htmlFor="me-date">Month-end valuation date</Label>
             <Input id="me-date" type="date" value={date} disabled={busy} onChange={(e) => { setDate(e.target.value); setRows(null); setResults(null) }} className="w-48" /></div>
-          <p className="text-sm text-muted-foreground pb-2">{price ? `Unit price: BWP ${formatUnitPrice(price.unitPrice)}` : date ? "No unit price recorded for this date. Record it first." : ""}</p>
+          <p className="text-sm text-muted-foreground pb-2">{price ? `Unit price: ${formatUnitPrice(price.unitPrice)}` : date ? "No unit price recorded for this date. Record it first." : ""}</p>
           <Button onClick={() => void preview()} disabled={busy || !price}>{busy && !rows ? <Loader2 className="h-4 w-4 animate-spin" /> : null}Preview eligible policies</Button>
         </div>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {futureDate && <p className="text-sm text-muted-foreground">Future-dated previews are available, but confirmation is blocked until the valuation date.</p>}
         {rows && !results && <>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="relative w-72"><Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" /><Input aria-label="Search policies" placeholder="Search policy or client" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" /></div>
@@ -102,7 +105,7 @@ export function MonthEndProcessingDialog({ fundId, fundName, prices, onClose }: 
       <div className="sticky bottom-0 flex flex-wrap items-center justify-end gap-3 border-t border-border bg-background p-4 rounded-b-2xl">
         {rows && !results && <label className="mr-auto flex items-center gap-2 text-sm"><Checkbox checked={confirmed} onCheckedChange={(v) => setConfirmed(v === true)} />I have reviewed the preview and want to process {selected.size} {selected.size === 1 ? "policy" : "policies"}</label>}
         <Button variant="outline" disabled={busy} onClick={onClose}>{results ? "Close" : "Cancel"}</Button>
-        {rows && !results && <Button disabled={busy || !confirmed || selected.size + excluded.length === 0 || missingReason} onClick={() => void confirm()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirm processing</Button>}
+        {rows && !results && <Button disabled={busy || futureDate || !confirmed || selected.size + excluded.length === 0 || missingReason} onClick={() => void confirm()}>{busy && <Loader2 className="h-4 w-4 animate-spin" />}Confirm processing</Button>}
       </div>
     </DialogContent>
   </Dialog>

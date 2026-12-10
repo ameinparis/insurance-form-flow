@@ -35,6 +35,14 @@ export interface StoredMonthlyBatch { fundId: string; valuationDate: string; new
 
 const BATCH_TYPES: Record<string, StatementEntryType> = { MARKET_ADJUSTMENT: "MARKET_PRICE_ADJUSTMENT", FUNERAL_PREMIUM: "FUNERAL_COVER_PREMIUM", ADMIN_FEE: "ADMINISTRATION_FEE", MONTHLY_INTEREST: "MONTHLY_INTEREST" }
 
+/** The preview and confirmed statement read the same stored unit fields. */
+export function batchRowUnits(b: Pick<StoredMonthlyBatch, "interestUnits" | "funeralUnits" | "adminFeeUnits">, rowType: string): string | null {
+  if (rowType === "MONTHLY_INTEREST") return b.interestUnits || null
+  if (rowType === "FUNERAL_PREMIUM") return b.funeralUnits || null
+  if (rowType === "ADMIN_FEE") return b.adminFeeUnits || null
+  return null
+}
+
 /** Rows from stored records only. Market Price Adjustment rows leave Number of Units blank (Excel convention). */
 export function buildStatement(purchases: StoredPurchase[], fundId: string | undefined, adjustments: StoredMarketAdjustment[] = [], batches: StoredMonthlyBatch[] = [], deposits: StoredInterestDeposit[] = [], returns: StoredInvestmentReturn[] = [], salaries: StoredSalaryPayment[] = [], switches: StoredFundSwitchRows[] = []): StatementEntry[] {
   if (!fundId) return []
@@ -52,7 +60,7 @@ export function buildStatement(purchases: StoredPurchase[], fundId: string | und
     // Each monthly batch expands into its stored rows, in stored order (expense units not yet calculated).
     ...batches.filter((b) => b.fundId === fundId).sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)).flatMap((b) => b.rows.map((r) => {
       const type = BATCH_TYPES[r.type] || "OTHER"
-      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: r.type === "MONTHLY_INTEREST" && b.interestUnits ? b.interestUnits : r.type === "FUNERAL_PREMIUM" && b.funeralUnits ? b.funeralUnits : r.type === "ADMIN_FEE" && b.adminFeeUnits ? b.adminFeeUnits : null, unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance, seq: b.sequence }
+      return { type, date: b.valuationDate, description: r.description || STATEMENT_DESCRIPTIONS[type], units: batchRowUnits(b, r.type), unitPrice: batchRowUnitPrice(b, r.type), marketValue: r.movement, closingBalance: r.closingBalance, seq: b.sequence }
     })),
     // Investment Returns follow monthly processing on a shared date (listed after batches; the sort keeps that order).
     ...returns.filter((r) => r.fundId === fundId).sort((a, b) => a.sequence - b.sequence).map((r) => ({ type: "INVESTMENT_RETURN" as const, date: r.valuationDate,
